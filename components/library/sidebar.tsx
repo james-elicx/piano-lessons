@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Icon } from "@/components/ui/icon";
 import { type Filters, isFiltered } from "@/lib/library/browse";
+import { ONLY, type SideChoices, type Tally } from "@/lib/library/choices";
 import { KINDS } from "@/lib/library/kinds";
 import { byCount, type Counts } from "@/lib/library/rows";
 import { type Level, LEVEL_NAMES } from "@/lib/lesson/level";
@@ -16,21 +17,15 @@ const number = (count = 0) => count.toLocaleString("en");
 
 export interface Choices {
   filters: Filters;
+  /** Of all pieces, which says what comes first. */
   counts: Counts;
-  /** How many of the learner's favourites there are. */
-  favourites: number;
+  /** How many there are of each next to what is chosen. */
+  side: SideChoices;
   /** Changes these and leaves the rest. */
   onChoose: (change: Partial<Filters>) => void;
   onClear: () => void;
 }
 
-/** The kind, the composer and the favourites are one choice; a level goes together with each. */
-const ONLY = {
-  kind: null,
-  composer: null,
-  row: null,
-  favourites: false,
-} satisfies Partial<Filters>;
 /** Choosing something again lets go of it. */
 export const chooseLevel = (now: Filters, level: Level) => ({
   level: now.level === level ? null : level,
@@ -46,15 +41,15 @@ const chooseComposer = (now: Filters, composer: string) => ({
 });
 const chooseFavourites = (now: Filters) => ({ ...ONLY, favourites: !now.favourites });
 
-export const kindsIn = (counts: Counts) =>
-  byCount(counts.kinds).map(([id, count]) => ({
-    id,
-    count,
-    name: KINDS.find((kind) => kind.id === id)!.name,
-  }));
+export const kindName = (id: string) => KINDS.find((kind) => kind.id === id)?.name ?? id;
+/** Those with pieces, in an order that stays the same whatever is chosen. */
+const present = (all: Tally, now: Tally, chosen: string | null) =>
+  byCount(all)
+    .filter(([name]) => now[name] || name === chosen)
+    .map(([name]) => ({ name, count: now[name] ?? 0 }));
 
 /** Everything there is, by level, kind and composer. Only where there is room beside the pieces. */
-export function Sidebar({ filters, counts, favourites, onChoose, onClear }: Choices) {
+export function Sidebar({ filters, counts, side, onChoose, onClear }: Choices) {
   return (
     <nav
       id="browse"
@@ -68,7 +63,8 @@ export function Sidebar({ filters, counts, favourites, onChoose, onClear }: Choi
         </Choice>
         <Choice
           on={filters.favourites}
-          count={favourites}
+          count={side.favourites}
+          always
           onClick={() => onChoose(chooseFavourites(filters))}
         >
           <Icon name="heart" size={18} />
@@ -80,7 +76,7 @@ export function Sidebar({ filters, counts, favourites, onChoose, onClear }: Choi
           <Choice
             key={level}
             on={filters.level === level}
-            count={counts.levels[level]}
+            count={side.levels[level]}
             onClick={() => onChoose(chooseLevel(filters, level))}
           >
             <LevelBars level={level} />
@@ -89,21 +85,21 @@ export function Sidebar({ filters, counts, favourites, onChoose, onClear }: Choi
         ))}
       </Group>
       <Group title="Kind of music">
-        {kindsIn(counts).map(({ id, name, count }) => (
+        {present(counts.kinds, side.kinds, filters.kind).map(({ name, count }) => (
           <Choice
-            key={id}
-            on={filters.kind === id}
+            key={name}
+            on={filters.kind === name}
             count={count}
-            onClick={() => onChoose(chooseKind(filters, id))}
+            onClick={() => onChoose(chooseKind(filters, name))}
           >
-            {name}
+            {kindName(name)}
           </Choice>
         ))}
       </Group>
       <Group title="Composer">
-        {byCount(counts.composers)
+        {present(counts.composers, side.composers, filters.composer)
           .slice(0, COMPOSERS)
-          .map(([name, count]) => (
+          .map(({ name, count }) => (
             <Choice
               key={name}
               on={filters.composer === name}
@@ -129,12 +125,15 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 function Choice({
   on,
-  count,
+  count = 0,
+  always = false,
   onClick,
   children,
 }: {
   on: boolean;
   count: number | undefined;
+  /** It can be chosen without any, and then says how to get some. */
+  always?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -142,8 +141,9 @@ function Choice({
     <button
       type="button"
       aria-pressed={on}
+      disabled={!on && count === 0 && !always}
       onClick={onClick}
-      className="flex h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-start text-ink/90 -outline-offset-2 hover:bg-panel aria-pressed:bg-raised aria-pressed:font-semibold aria-pressed:text-ink pointer-coarse:h-11"
+      className="flex h-8.5 w-full items-center gap-2.5 rounded-lg px-2.5 text-start text-ink/90 -outline-offset-2 hover:bg-panel aria-pressed:bg-raised aria-pressed:font-semibold aria-pressed:text-ink disabled:pointer-events-none disabled:opacity-45 pointer-coarse:h-11"
     >
       <span className="flex min-w-0 flex-1 items-center gap-2.5 truncate">{children}</span>
       <span className="text-[13px] font-normal text-soft">{number(count)}</span>
@@ -181,14 +181,14 @@ export function QuickChoices({ filters, counts, onChoose }: Choices) {
         aria-label="Kind of music"
         className="-mx-4 flex gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] *:h-9 sm:-mx-1.5 sm:px-1.5 pointer-coarse:*:h-10"
       >
-        {kindsIn(counts).map(({ id, name }) => (
+        {byCount(counts.kinds).map(([id]) => (
           <button
             key={id}
             type="button"
             onClick={() => onChoose(chooseKind(filters, id))}
             className={CHIP}
           >
-            {name}
+            {kindName(id)}
           </button>
         ))}
       </div>

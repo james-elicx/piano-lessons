@@ -19,6 +19,7 @@ import {
 } from "@/lib/library/browse";
 import { oldFile } from "@/lib/library/catalogue";
 import type { ListStart } from "@/lib/library/first-view";
+import { menuChoices, type SideChoices, sideChoices } from "@/lib/library/choices";
 import { KINDS } from "@/lib/library/kinds";
 import { addCounts, countItems, isExtra, ownRows, rowTitle, themeRows } from "@/lib/library/rows";
 import { STARTERS } from "@/lib/library/starters";
@@ -109,6 +110,16 @@ export function Shelf({
   const finished = found.filter(({ entry }) => entry && entry.progress >= 1).length;
 
   const all = complete || failed;
+  const everything = useMemo(() => menuChoices(items, NO_FILTERS), [items]);
+  const menu = useMemo(() => menuChoices(items, settled), [items, settled]);
+  const side = useMemo<SideChoices>(
+    () =>
+      // Before all pieces are here, only the numbers without a filter are known.
+      isFiltered(settled) && all
+        ? sideChoices(items, settled)
+        : { ...counts, favourites: complete ? marked : Math.max(marked, favourites.size) },
+    [items, settled, all, counts, complete, marked, favourites],
+  );
   // What came with the page has all favourites of someone signed in, but not those of a guest.
   const usual = !looking && (given !== null || marked >= favourites.size);
   useShowWhen(ready && restored && settled === filters && (usual || all));
@@ -159,7 +170,7 @@ export function Shelf({
   const choices = {
     filters,
     counts,
-    favourites: complete ? marked : Math.max(marked, favourites.size),
+    side,
     onChoose: choose,
     onClear: clear,
   };
@@ -178,7 +189,10 @@ export function Shelf({
             Piano Lessons
           </h1>
           <FilterBar
-            {...choices}
+            filters={filters}
+            menu={menu}
+            everything={everything}
+            onChoose={choose}
             onSearch={(text) => change({ ...filters, text }, filters, false)}
           />
           {buttons}

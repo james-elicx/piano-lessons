@@ -2,6 +2,7 @@
 // the list, so everything here has to give the same for the pieces that are shown.
 import { type BrowseItem, favouriteKey, type Filters, popular, searchable } from "./browse";
 import { oldFile, scoreIdOf } from "./catalogue";
+import type { Tally } from "./choices";
 import { kindsOf } from "./kinds";
 import { type RowId, ROW_TESTS } from "./row-tests";
 import { tuneOf } from "./tunes";
@@ -77,8 +78,6 @@ export function ownRows(items: readonly BrowseItem[], favourites: ReadonlySet<st
     .filter(({ all }) => all.length > 0)
     .map(({ all, ...row }) => ({ ...row, items: all.slice(0, ROW_LENGTH), total: all.length }));
 }
-
-type Tally = Record<string, number>;
 
 /** What the page says about all pieces, also before it has them all. */
 export interface Counts {

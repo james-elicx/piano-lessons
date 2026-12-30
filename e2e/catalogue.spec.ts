@@ -84,6 +84,17 @@ test("search, filters and order narrow thousands of pieces down", async ({ page 
   await expect(cards).toHaveCount(100);
   await page.getByRole("combobox", { name: "Sort by" }).selectOption("popular");
 
+  // Only what is there, with how many.
+  await page.getByRole("button", { name: "More filters" }).click();
+  const options = (name: string) => page.getByRole("combobox", { name }).getByRole("option");
+  await expect(options("Source")).toHaveText([
+    "All sources",
+    "Built in (8)",
+    "MuseScore (PDMX) (91)",
+    "G Major Music Theory (1)",
+  ]);
+  await page.screenshot({ path: "test-results/filters.png" });
+  await page.keyboard.press("Escape");
   await filterBy(page, "Source", "pdmx");
   await expect(cards.first()).toContainText("Clair de lune");
   await page.getByRole("combobox", { name: "Sort by" }).selectOption("views");
@@ -132,9 +143,9 @@ test("a piece from a site for beginners says so, and that its licence needs a ch
 }) => {
   const shelf = listOf(page);
   const cards = shelf.getByRole("listitem");
-  await filterBy(page, "Licence", "Needs manual check");
+  await filterBy(page, "Licence", "manual");
   await expect(cards).toHaveCount(1);
-  await filterBy(page, "Source", "G Major Music Theory");
+  await filterBy(page, "Source", "gmajor");
   await shelf.getByRole("button", { name: "More actions for Scarborough Fair" }).click();
   await page.getByRole("menuitem", { name: "About" }).click();
   const about = page.getByRole("dialog", { name: "Scarborough Fair" });
@@ -276,6 +287,9 @@ test("the side has levels, kinds and composers, which go together", async ({ pag
   await expect(shelf.getByRole("heading")).toHaveText(["Studies", ...Array(60).fill(/./)]);
   await side.getByRole("button", { name: /^First steps/ }).click();
   await expect(shelf.getByText("1 piece")).toBeVisible();
+  // At this level nobody wrote waltzes, and the number is what a click shows.
+  await expect(side.getByRole("button", { name: /^Studies/ })).toHaveText("Studies1");
+  await expect(side.getByRole("button", { name: /Czerny/ })).toHaveCount(0);
   await expect(shelf).toContainText("C major warm-up");
   // Another composer instead of the kind, at the same level.
   await side.getByRole("button", { name: /Beethoven/ }).click();

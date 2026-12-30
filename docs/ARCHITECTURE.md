@@ -82,6 +82,8 @@ index and everything about a user, R2 has the score files. A guest needs no acco
     row, whoever arranged it. Rows are put in order by popularity and level, never by what was opened,
     so they stay the same. A search or a filter puts one list in their place, and Back brings the rows
     again. What kind of music a piece is comes from its title (`kinds.ts`), as few pieces have a genre.
+    A filter only offers what finds something next to the other choices, with how many
+    (`lib/library/choices.ts`).
 
 ## Modules and their public API
 

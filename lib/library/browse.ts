@@ -207,23 +207,25 @@ export const searchable = (text: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-export function browse(items: readonly BrowseItem[], filters: Filters): BrowseItem[] {
-  const { level, kind, composer, row, genre, source, rights, favourites, sort } = filters;
+export const browse = (items: readonly BrowseItem[], filters: Filters): BrowseItem[] =>
+  matching(items, filters).sort(ORDER[filters.sort]);
+
+/** A new list, in the order they were in. */
+export function matching(items: readonly BrowseItem[], filters: Filters): BrowseItem[] {
+  const { level, kind, composer, row, genre, source, rights, favourites } = filters;
   const words = searchable(filters.text).split(" ").filter(Boolean);
-  return items
-    .filter(
-      (item) =>
-        (!level || item.level === level) &&
-        (!kind || kindsOf(item.title).includes(kind)) &&
-        (!composer || item.composer === composer) &&
-        (!row || (item.source !== "own" && ROW_TESTS[row](item))) &&
-        (!genre || item.catalogue?.genres.includes(genre)) &&
-        (!source || item.source === source) &&
-        (!rights || hasRights(item, rights)) &&
-        (!favourites || item.favourite) &&
-        contains(item, words),
-    )
-    .sort(ORDER[sort]);
+  return items.filter(
+    (item) =>
+      (!level || item.level === level) &&
+      (!kind || kindsOf(item.title).includes(kind)) &&
+      (!composer || item.composer === composer) &&
+      (!row || (item.source !== "own" && ROW_TESTS[row](item))) &&
+      (!genre || item.catalogue?.genres.includes(genre)) &&
+      (!source || item.source === source) &&
+      (!rights || hasRights(item, rights)) &&
+      (!favourites || item.favourite) &&
+      contains(item, words),
+  );
 }
 
 function contains({ title, composer, catalogue }: BrowseItem, words: string[]) {

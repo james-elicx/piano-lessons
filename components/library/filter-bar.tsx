@@ -4,30 +4,22 @@ import { Button } from "@/components/ui/button";
 import { SearchField, Select } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
 import { Popover } from "@/components/ui/popover";
-import { type Source, SOURCE_NAMES } from "@/lib/library/browse";
+import { type Filters, RIGHTS, type Rights, type Source, SOURCE_NAMES } from "@/lib/library/browse";
+import type { Choice, Tally } from "@/lib/library/choices";
 import { byCount } from "@/lib/library/rows";
-import { type Level, LEVEL_NAMES } from "@/lib/lesson/level";
+import { LEVEL_NAMES } from "@/lib/lesson/level";
 import { genreName, shortName } from "./format";
-import { type Choices, kindsIn } from "./sidebar";
+import { kindName } from "./sidebar";
 
 const ANY = "";
 const or = <T extends string>(value: T | typeof ANY): T | null => value || null;
 
-const SOURCES: { value: Source | typeof ANY; label: string }[] = [
-  { value: ANY, label: "All sources" },
-  ...(Object.keys(SOURCE_NAMES) as Source[]).map((value) => ({
-    value,
-    label: value === "pdmx" ? "MuseScore (PDMX)" : SOURCE_NAMES[value],
-  })),
-];
-
-const RIGHTS = [
-  { value: ANY, label: "Any licence" },
-  { value: "clear", label: "Looks clear" },
-  { value: "conflict", label: "Licence conflict" },
-  { value: "check", label: "Copyright to check" },
-  { value: "manual", label: "Needs manual check" },
-] as const;
+const RIGHTS_NAMES: Record<Rights, string> = {
+  clear: "Looks clear",
+  conflict: "Licence conflict",
+  check: "Copyright to check",
+  manual: "Needs manual check",
+};
 
 const SORTS = [
   { value: "popular", label: "Most popular" },
@@ -39,21 +31,59 @@ const SORTS = [
   { value: "title", label: "Title A to Z" },
 ] as const;
 
-const LEVELS = [
-  { value: ANY, label: "All levels" },
-  ...LEVEL_NAMES.map((label, i) => ({ value: String(i + 1), label })),
-];
 /** A genre with fewer pieces says little. */
 const LEAST_IN_GENRE = 10;
 
 /** The search, and a menu with everything the sidebar has no room for. */
 export function FilterBar({
   filters,
-  counts,
+  everything,
+  menu,
   onChoose,
   onSearch,
-}: Choices & { onSearch: (text: string) => void }) {
-  const genres = byCount(counts.genres, LEAST_IN_GENRE);
+}: {
+  filters: Filters;
+  /** How many there are of each without any filter. */
+  everything: Record<Choice, Tally>;
+  /** How many there are of each next to the other choices. */
+  menu: Record<Choice, Tally>;
+  onChoose: (change: Partial<Filters>) => void;
+  onSearch: (text: string) => void;
+}) {
+  /**
+   * The choices with pieces. Nothing where there never is more than one, as that would not change
+   * anything, but it stays when only the other filters leave one.
+   */
+  const select = <T extends string>(
+    choice: Choice,
+    label: string,
+    any: string,
+    names: readonly T[],
+    nameOf: (name: T) => string,
+    className?: string,
+  ) => {
+    const chosen = filters[choice] === null ? ANY : (String(filters[choice]) as T);
+    const tally = menu[choice];
+    if (names.filter((name) => everything[choice][name]).length < 2 && !chosen) return null;
+    const there = names.filter((name) => tally[name] || name === chosen);
+    return (
+      <Select<T | typeof ANY>
+        label={label}
+        value={chosen}
+        options={[
+          { value: ANY, label: any },
+          ...there.map((value) => ({
+            value,
+            label: `${nameOf(value)} (${(tally[value] ?? 0).toLocaleString("en")})`,
+          })),
+        ]}
+        onChange={(value) =>
+          onChoose({ [choice]: choice === "level" && value ? Number(value) : or(value) })
+        }
+        className={className}
+      />
+    );
+  };
   const inMenu = [filters.genre, filters.source, filters.rights].filter(Boolean).length;
   const sort = (className: string) => (
     <Select
@@ -84,7 +114,7 @@ export function FilterBar({
             className={`px-2.5! max-xl:bg-raised ${inMenu ? "text-ink!" : ""}`}
           >
             <Icon name="sliders" size={18} />
-            <span className="max-xl:hidden">Genre, source, licence</span>
+            <span className="max-xl:hidden">More filters</span>
             {inMenu > 0 && (
               <span className="grid size-5 place-items-center rounded-full bg-ink text-xs font-semibold text-room">
                 {inMenu}
@@ -94,57 +124,44 @@ export function FilterBar({
         )}
       >
         <div className="flex flex-col gap-2.5">
-          <Select
-            label="Difficulty"
-            value={String(filters.level ?? ANY)}
-            options={LEVELS}
-            onChange={(level) => onChoose({ level: level ? (Number(level) as Level) : null })}
-            className="lg:hidden"
-          />
-          <Select
-            label="Kind of music"
-            value={filters.kind ?? ANY}
-            options={[
-              { value: ANY, label: "All kinds of music" },
-              ...kindsIn(counts).map(({ id, name }) => ({ value: id, label: name })),
-            ]}
-            onChange={(kind) => onChoose({ kind: or(kind) })}
-            className="lg:hidden"
-          />
-          <Select
-            label="Composer"
-            value={filters.composer ?? ANY}
-            options={[
-              { value: ANY, label: "All composers" },
-              ...byCount(counts.composers)
-                .map(([name, count]) => ({ value: name, label: `${shortName(name)} (${count})` }))
-                .sort((a, b) => a.value.localeCompare(b.value, "en")),
-            ]}
-            onChange={(composer) => onChoose({ composer: or(composer) })}
-          />
-          {genres.length > 0 && (
-            <Select
-              label="Genre"
-              value={filters.genre ?? ANY}
-              options={[
-                { value: ANY, label: "All genres" },
-                ...genres.map(([genre]) => ({ value: genre, label: genreName(genre) })),
-              ]}
-              onChange={(genre) => onChoose({ genre: or(genre) })}
-            />
+          {select(
+            "level",
+            "Difficulty",
+            "All levels",
+            ["1", "2", "3", "4"],
+            (level) => LEVEL_NAMES[Number(level) - 1],
+            "lg:hidden",
           )}
-          <Select
-            label="Source"
-            value={filters.source ?? ANY}
-            options={SOURCES}
-            onChange={(source) => onChoose({ source: or(source) })}
-          />
-          <Select
-            label="Licence"
-            value={filters.rights ?? ANY}
-            options={RIGHTS}
-            onChange={(rights) => onChoose({ rights: or(rights) })}
-          />
+          {select(
+            "kind",
+            "Kind of music",
+            "All kinds of music",
+            byCount(everything.kind).map(([kind]) => kind),
+            kindName,
+            "lg:hidden",
+          )}
+          {select(
+            "composer",
+            "Composer",
+            "All composers",
+            Object.keys(everything.composer).sort((a, b) => a.localeCompare(b, "en")),
+            shortName,
+          )}
+          {select(
+            "genre",
+            "Genre",
+            "All genres",
+            byCount(everything.genre, LEAST_IN_GENRE).map(([genre]) => genre),
+            genreName,
+          )}
+          {select(
+            "source",
+            "Source",
+            "All sources",
+            Object.keys(SOURCE_NAMES) as Source[],
+            (source) => (source === "pdmx" ? "MuseScore (PDMX)" : SOURCE_NAMES[source]),
+          )}
+          {select("rights", "Licence", "Any licence", RIGHTS, (rights) => RIGHTS_NAMES[rights])}
           {sort("md:hidden")}
         </div>
       </Popover>
