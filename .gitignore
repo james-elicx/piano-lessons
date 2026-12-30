@@ -1,0 +1,21 @@
+node_modules
+.env*
+.next
+next-env.d.ts
+/dist/
+.vinext/
+.cloudflare/
+
+# dotenv environment variable files
+.env
+.env.*
+!.env.example
+.dev.vars*
+
+# end-to-end test output
+/test-results/
+/playwright-report/
+
+# made by scripts/catalogue: large, and with scores whose rights are not cleared
+/catalogue/
+/.catalogue/

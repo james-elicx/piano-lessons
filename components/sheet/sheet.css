@@ -1,0 +1,235 @@
+/* Verovio's SVG carries no colours of ours: everything printed follows `color`. */
+.sheet-scroller {
+  scrollbar-width: none;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: pointer;
+}
+.sheet-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.sheet-system,
+.sheet-system > * {
+  position: absolute;
+}
+.sheet-system > svg {
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.sheet-engraving {
+  inset: 0;
+  color: var(--color-paper-ink);
+}
+.sheet-engraving svg {
+  display: block;
+  fill: currentColor;
+  font-family: "Times New Roman", Times, serif;
+}
+.sheet-engraving :is(ellipse, path, polygon, polyline, rect) {
+  stroke: currentColor;
+}
+.sheet-engraving :is(.ending, .reh, .tempo) {
+  font-weight: bold;
+}
+.sheet-engraving :is(.dir, .dynam, .mNum) {
+  font-style: italic;
+}
+.sheet-engraving .placeholder {
+  visibility: hidden;
+}
+.sheet-engraving .fing text {
+  font-weight: 600;
+  /* A finger that lands on a stem or a slur stays readable. */
+  paint-order: stroke;
+  stroke: var(--color-paper);
+  stroke-width: 50px;
+  stroke-linejoin: round;
+}
+
+/* A filled note has a light letter and an open one a dark letter, so its length still shows. */
+.sheet-engraving .sheet-name ellipse {
+  fill: var(--color-paper);
+  stroke: currentColor;
+}
+.sheet-engraving .is-solid > .sheet-name ellipse {
+  fill: currentColor;
+}
+.sheet-engraving .sheet-name text {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  text-anchor: middle;
+}
+.sheet-engraving .is-solid > .sheet-name text {
+  fill: var(--color-paper);
+}
+
+/* The hand that is not practised. */
+.sheet-engraving .is-other {
+  color: #a4aab5;
+}
+.sheet-engraving .is-good {
+  color: #15794a;
+}
+.sheet-engraving :is(.is-early, .is-late) {
+  color: #6f5c00;
+}
+.sheet-engraving .is-missed {
+  color: #cf1f45;
+}
+.sheet-engraving .is-missed.is-solid .notehead use {
+  fill: #fff;
+  stroke: currentColor;
+  stroke-width: 90px;
+}
+.sheet-engraving .is-missed.is-solid > .sheet-name ellipse {
+  fill: var(--color-paper);
+}
+.sheet-engraving .is-missed.is-solid > .sheet-name text {
+  fill: currentColor;
+}
+.sheet-engraving .is-active.is-right {
+  color: var(--color-right-deep);
+}
+.sheet-engraving .is-active.is-left {
+  color: var(--color-left-deep);
+}
+.sheet-engraving .is-active .notehead use {
+  stroke: currentColor;
+  stroke-width: 40px;
+}
+
+/* Sounding, but played by the app. */
+.sheet-engraving :is(.is-other .is-active, .is-other.is-active).is-right {
+  color: color-mix(in srgb, var(--color-right-deep) 62%, white);
+}
+.sheet-engraving :is(.is-other .is-active, .is-other.is-active).is-left {
+  color: color-mix(in srgb, var(--color-left-deep) 62%, white);
+}
+
+.sheet-missed-ring {
+  fill: none;
+  stroke: #cf1f45;
+}
+
+.sheet-cursor {
+  top: 0;
+  left: 0;
+  will-change: transform;
+  pointer-events: none;
+}
+.sheet-cursor::before,
+.sheet-cursor::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  border-radius: 999px;
+}
+.sheet-cursor::before {
+  width: 26px;
+  left: -13px;
+  background: rgb(23 25 29 / 0.08);
+}
+.sheet-cursor::after {
+  width: 3px;
+  left: -1.5px;
+  background: rgb(23 25 29 / 0.62);
+}
+
+.sheet-hover {
+  fill: rgb(23 25 29 / 0.045);
+}
+.sheet-hover-label {
+  fill: var(--color-paper-soft);
+  font: 600 14px var(--font-sans);
+}
+.sheet-gate-right {
+  fill: #ffd2a6;
+}
+.sheet-gate-left {
+  fill: #bcd8ff;
+}
+.sheet-dim {
+  fill: rgb(255 255 255 / 0.66);
+}
+.sheet-heat {
+  fill: #ff5a78;
+}
+.sheet-heat-tick {
+  fill: #cf1f45;
+}
+.sheet-timing-chip {
+  fill: #f3d365;
+  stroke: #fff;
+}
+.sheet-timing-arrow {
+  fill: none;
+  stroke: #17191d;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sheet-wrong-halo,
+.sheet-wrong {
+  fill: none;
+  stroke: #fff;
+  stroke-linecap: round;
+}
+.sheet-wrong {
+  stroke: #cf1f45;
+}
+
+.sheet-handle {
+  width: 44px;
+  margin-left: -22px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.sheet-handle::before,
+.sheet-handle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  background: var(--color-paper-ink);
+}
+.sheet-handle::before {
+  inset-block: 0;
+  width: 3px;
+  border-radius: 2px;
+}
+.sheet-handle::after {
+  top: 50%;
+  translate: -50% -50%;
+  width: 14px;
+  height: 34px;
+  border-radius: 7px;
+  box-shadow: 0 0 0 2px var(--color-paper);
+}
+
+/*
+ * When the next system does not fit under the current one, it opens over the bars already played,
+ * so the eye can move on before the hands do.
+ */
+.sheet-backdrop {
+  display: none;
+  background: var(--color-paper);
+}
+.sheet-turning {
+  z-index: 2;
+}
+.sheet-turning .sheet-backdrop {
+  display: block;
+}
+.sheet-turn-edge {
+  position: absolute;
+  z-index: 3;
+  width: 20px;
+  margin-left: -20px;
+  border-right: 2px solid #9aa0ab;
+  background: var(--color-paper);
+  pointer-events: none;
+}

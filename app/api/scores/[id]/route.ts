@@ -1,0 +1,28 @@
+import { done, jsonOf, route, signedIn } from "@/lib/server/api";
+import { changeScore, deleteScore, scoreOf } from "@/lib/server/scores";
+
+export const GET = route(async ({ id, account }) =>
+  Response.json(await scoreOf(id, account), { headers: { "cache-control": "private, no-cache" } }),
+);
+
+const name = (value: unknown) =>
+  typeof value === "string" ? value.trim().slice(0, 300) : undefined;
+
+export const PATCH = signedIn(async ({ request, id, account }) => {
+  const change = await jsonOf(request);
+  await changeScore(
+    id,
+    {
+      title: name(change.title),
+      composer: name(change.composer),
+      public: typeof change.public === "boolean" ? change.public : undefined,
+    },
+    account,
+  );
+  return done();
+});
+
+export const DELETE = signedIn(async ({ id, account }) => {
+  await deleteScore(id, account);
+  return done();
+});

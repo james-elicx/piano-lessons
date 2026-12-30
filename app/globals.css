@@ -1,0 +1,77 @@
+@import "tailwindcss";
+@import "@fontsource-variable/instrument-sans";
+
+/*
+ * Colour rule: orange is the right hand, blue is the left hand, and nothing else in the app uses
+ * either. Buttons, focus and progress stay neutral, so a coloured thing on screen always answers
+ * "which hand?". Orange and blue stay distinct with every common kind of colour blindness.
+ */
+@theme {
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-room: #101114;
+  --color-panel: #191b1f;
+  --color-raised: #24272d;
+  --color-line: #33373f;
+  --color-ink: #f3f4f6;
+  --color-soft: #b3b8c2;
+  --color-faint: #858b97;
+
+  --color-paper: #ffffff;
+  --color-paper-ink: #17191d;
+  --color-paper-soft: #5c626d;
+  --color-paper-line: #dfe2e7;
+
+  --color-right: #ff9b45;
+  --color-right-deep: #b84f06;
+  --color-left: #5ea8ff;
+  --color-left-deep: #1c5fc0;
+
+  --color-good: #62d49c;
+  --color-drift: #f3d365;
+  --color-wrong: #ff5a78;
+
+  --radius-control: 10px;
+  --radius-card: 14px;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    background: var(--color-room);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  [role="button"],
+  select,
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "name": "piano-lessons",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vp build",
+    "start": "vp preview",
+    "deploy": "vinext-cloudflare deploy",
+    "prepare": "vp config",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "^6.0.0",
+    "@vinext/cloudflare": "^1.5.1",
+    "better-auth": "^1.7.32",
+    "fflate": "^0.8.4",
+    "react": "latest",
+    "react-dom": "latest",
+    "react-server-dom-webpack": "^19.3.1",
+    "three": "^0.188.0",
+    "verovio": "^6.5.0",
+    "vinext": "^1.4.9"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/postcss": "latest",
+    "@tonejs/midi": "^2.0.28",
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "@types/three": "^0.188.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitejs/plugin-rsc": "^0.5.41",
+    "cf": "^1.4.0",
+    "jsdom": "^31.3.0",
+    "mupdf": "^1.28.6",
+    "tailwindcss": "latest",
+    "typescript": "latest",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  },
+  "packageManager": "pnpm@12.31.0"
+}
