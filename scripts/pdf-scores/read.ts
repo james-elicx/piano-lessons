@@ -1,11 +1,15 @@
 // A PDF from a notation program in, MusicXML and a list of doubts out.
 import { type Bar, readSystem, type Running, setTies, setWords } from "./bars.ts";
-import { type Layout, layoutOf, type System, Unreadable } from "./layout.ts";
+import { type Layout, layoutOf, type System, Unreadable, type Words } from "./layout.ts";
 import { toMusicXml } from "./musicxml.ts";
 import { readPages } from "./page.ts";
 
 export interface Reading {
-  toXml(names: { title: string; composer: string }): string;
+  toXml(names?: { title: string; composer: string }): string;
+  /** What the first page says, as far as print tells: the largest line, and the one at the right. */
+  names: { title: string; composer: string };
+  /** Quarter notes a minute. */
+  tempo?: number;
   /** The lines over the first staff. */
   heading: string[];
   bars: Bar[];
@@ -70,18 +74,56 @@ export function readPdf(pdf: Uint8Array): Reading {
   closeEndings(bars);
   if (!running.time) doubts.push("No time signature");
   doubts.push(...barDoubts(bars));
-  const [{ words, systems: first }] = layouts;
-  const heading = words
-    .filter(({ y1 }) => y1 < first[0].staves[0].top)
-    .sort((a, b) => a.y - b.y)
-    .map(({ text }) => text);
+  const [first] = layouts;
+  const above = first.words
+    .filter(({ y1 }) => y1 < first.systems[0].staves[0].top)
+    .sort((a, b) => a.y - b.y);
+  const names = namesOf(above, first.systems[0]);
+  const tempo = tempoOf(first);
   return {
-    toXml: (names) => toMusicXml(bars, { ...names, staves }),
-    heading,
+    toXml: (given = names) => toMusicXml(bars, { ...given, staves, tempo }),
+    names,
+    tempo,
+    heading: above.map(({ text }) => text),
     bars,
     staves,
     doubts,
   };
+}
+
+/** Shops and libraries stamp who a copy is for on its first line. */
+const STAMP = /cop(y|ies|ying) |downloaded|prohibited/i;
+
+function namesOf(heading: readonly Words[], { staves: [staff], space }: System) {
+  const lines = heading.filter(({ text }) => !STAMP.test(text));
+  const height = ({ y0, y1 }: Words) => y1 - y0;
+  const title = lines.reduce<Words | null>((a, b) => (a && height(a) >= height(b) ? a : b), null);
+  const composer = lines.find(
+    (line) => line.text !== title?.text && Math.abs(line.x1 - staff.x1) < 2 * space,
+  );
+  // Print joins some letters, like f and l, into one.
+  const plain = (line?: Words | null) => (line?.text ?? "").normalize("NFKC").trim();
+  return { title: calm(plain(title)), composer: plain(composer) };
+}
+
+/** A title that shouts, in ordinary letters. */
+const calm = (title: string) =>
+  /\p{Ll}/u.test(title)
+    ? title
+    : title.toLowerCase().replace(/(?<![\p{L}'’])\p{L}/gu, (letter) => letter.toUpperCase());
+
+/** A quarter note, an equals sign and a number over the first system. */
+function tempoOf({ marks, words, systems: [{ staves, space }] }: Layout): number | undefined {
+  const note = marks.find(({ name, y }) => name === "tempo-4" && y < staves[0].top);
+  if (!note) return undefined;
+  const speed = words.find(
+    ({ text, x0, y }) =>
+      /^=\s*\d+$/.test(text.trim()) &&
+      x0 > note.x &&
+      x0 < note.x1 + 2 * space &&
+      Math.abs(y - note.y1) < space,
+  );
+  return speed && Number(speed.text.replace(/\D/g, ""));
 }
 
 /** A first ending goes on until the repeat, which can be in the next system. */

@@ -4,10 +4,10 @@
 import { fork } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { strToU8, zipSync } from "fflate";
 import type { WebPiece } from "../../lib/library/catalogue.ts";
 import type { Candidate } from "../catalogue/select.ts";
 import { creditsOf } from "./credits.ts";
+import { mxlOf } from "./musicxml.ts";
 import { readPdf } from "./read.ts";
 import { type Listing, SITES, type SiteName } from "./sites.ts";
 
@@ -97,13 +97,7 @@ function convert(source: SiteName, part: number): Share {
       const { title, composer, arranger } = creditsOf(full, reading.heading, site.arranger);
       const id = `${source}-${name}`;
       const mxl = join("mxl", `${id}.mxl`);
-      const files = {
-        "META-INF/container.xml": strToU8(
-          '<?xml version="1.0"?><container><rootfiles><rootfile full-path="score.musicxml"/></rootfiles></container>',
-        ),
-        "score.musicxml": strToU8(reading.toXml({ title, composer })),
-      };
-      writeFileSync(at("picked", mxl), zipSync(files));
+      writeFileSync(at("picked", mxl), mxlOf(reading.toXml({ title, composer })));
       kept.push({
         id,
         mxl,

@@ -122,6 +122,7 @@ export function readSystem(layout: Layout, system: System, running: Running): Ba
   }
   if (bars.length) bars[0].newSystem = true;
   setOctaves(layout, system, bars);
+  setSigns(layout, system, bars, ends, x0);
   readEndings(layout, system, bars, ends, x0);
   return bars;
 }
@@ -141,7 +142,7 @@ function barLines(layout: Layout, { staves, space }: System, signs: Set<Mark>): 
   const exact = (rule: Rule) =>
     staves.some((staff) => Math.abs(rule.y0 - staff.top) < 0.3 * space) &&
     staves.some((staff) => Math.abs(rule.y1 - staff.bottom) < 0.3 * space);
-  const whole = layout.down.filter(
+  const whole = [...layout.down, ...inPieces(layout.down)].filter(
     (rule) => exact(rule) && rule.x0 > staves[0].x0 - space && rule.x1 < staves[0].x1 + space,
   );
   const xs = whole
@@ -185,6 +186,24 @@ function barLines(layout: Layout, { staves, space }: System, signs: Set<Mark>): 
   });
 }
 
+/** MuseScore draws a bar line from staff to staff, each piece beginning where the last one ends. */
+function inPieces(down: readonly Rule[]): Rule[] {
+  const joined: Rule[] = [];
+  for (const rule of [...down].sort((a, b) => a.y0 - b.y0)) {
+    const above = joined.find(
+      (other) =>
+        Math.abs(other.x0 - rule.x0) < 0.1 &&
+        Math.abs(other.thickness - rule.thickness) < 0.1 &&
+        Math.abs(other.y1 - rule.y0) < 0.5,
+    );
+    if (above) above.y1 = rule.y1;
+    else joined.push({ ...rule });
+  }
+  return joined.filter(
+    (rule) => !down.some(({ y0, y1, x0 }) => x0 === rule.x0 && y0 === rule.y0 && y1 === rule.y1),
+  );
+}
+
 function readBar(
   layout: Layout,
   system: System,
@@ -226,8 +245,8 @@ function readBar(
     endingStart: null,
     endingStop: null,
     words: [],
-    segno: here.some(({ name }) => name === "segno"),
-    coda: here.some(({ name }) => name === "coda"),
+    segno: false,
+    coda: false,
     problem: null,
   };
   const used = new Set<Mark>();
@@ -289,6 +308,14 @@ function readBar(
 
   const meter = running.time ? (running.time.beats * 4) / running.time.beatType : null;
   setTimes(bar, meter, space, layout);
+  const graces = bar.events.filter(({ grace }) => grace);
+  for (const grace of graces) {
+    const main = bar.events
+      .filter(({ staff, notes, x }) => staff === grace.staff && notes.length && x > grace.x)
+      .find((event) => !event.grace);
+    if (main) grace.onset = main.onset;
+    else bar.events.splice(bar.events.indexOf(grace), 1);
+  }
   for (const { staff, x, clef } of changes) {
     const next = bar.events
       .filter((event) => event.staff === staff && event.x > x)
@@ -313,8 +340,41 @@ function readBar(
   if (over.length) bar.problem ??= `A ${over[0].name} without a note`;
   if (spent.has(MISSED_BEAM)) bar.problem ??= "A beam that is not at the end of its stem";
   setVoices(bar, staves.length);
+  for (const grace of graces)
+    grace.voice =
+      bar.events.find(
+        ({ grace: small, staff, onset, notes }) =>
+          !small && staff === grace.staff && onset === grace.onset && notes.length,
+      )?.voice ?? grace.voice;
   setFingers(layout, system, bar, from, to);
   return bar;
+}
+
+/** The signs to jump to. They stand over the bar line their bar begins with, high over the staff. */
+function setSigns(
+  layout: Layout,
+  system: System,
+  bars: readonly Bar[],
+  ends: readonly BarLine[],
+  left: number,
+) {
+  const starts = startsOf(bars, ends, left);
+  for (const mark of layout.marks) {
+    if (mark.name !== "segno" && mark.name !== "coda") continue;
+    const below = layout.systems
+      .filter(({ staves }) => staves[0].top > mark.y)
+      .sort((a, b) => a.staves[0].top - b.staves[0].top)[0];
+    if ((below ?? layout.systems.at(-1)) !== system) continue;
+    const at = starts.findLastIndex((start) => mark.x > start - 2 * system.space);
+    const bar = bars[Math.min(Math.max(at, 0), bars.length - 1)];
+    if (bar) bar[mark.name] = true;
+  }
+}
+
+/** Where each bar begins. A part of the system before the first bar line can be no bar at all. */
+function startsOf(bars: readonly Bar[], ends: readonly BarLine[], left: number): number[] {
+  const skipped = ends.length - bars.length;
+  return [skipped > 0 ? ends[skipped - 1].x1 : left, ...ends.slice(skipped).map(({ x1 }) => x1)];
 }
 
 /** "8va" with a line to its right: over a staff an octave up, under one an octave down. */
@@ -625,7 +685,12 @@ function eventsOf(
       event({ x: mark.x0, kind, dots: dotsOf([mark], marks, space), fullBar: kind === "whole" }),
     );
   }
-  for (const each of events) each.length = LENGTHS[each.kind] * (2 - 0.5 ** each.dots);
+  for (const head of marks.filter(({ name }) => name === "grace"))
+    events.push(
+      event({ x: head.x0, kind: "eighth", notes: [noteOf(head)], stem: "up", grace: true }),
+    );
+  for (const each of events)
+    if (!each.grace) each.length = LENGTHS[each.kind] * (2 - 0.5 ** each.dots);
   return events.sort((a, b) => a.x - b.x);
 }
 
@@ -708,7 +773,7 @@ function spell(bar: Bar, fifths: number) {
 
 /** Gives every note its start. */
 function setTimes(bar: Bar, meter: number | null, space: number, layout: Layout) {
-  const { events } = bar;
+  const events = bar.events.filter(({ grace }) => !grace);
   const alone = (event: Event) =>
     event.fullBar && events.every((other) => other === event || other.staff !== event.staff);
   for (const event of events) event.fullBar = alone(event);
@@ -1029,14 +1094,9 @@ function readEndings(
   ends: readonly BarLine[],
   left: number,
 ) {
-  // Where a part of the system is no bar, the ends do not match the bars.
-  const lines = ends.slice(ends.length - bars.length);
   const { staves, space } = system;
   const { top } = staves[0];
-  const starts = [
-    ends.length > bars.length ? ends[ends.length - bars.length - 1].x1 : left,
-    ...lines.map(({ x1 }) => x1),
-  ];
+  const starts = startsOf(bars, ends, left);
   for (const { line, label } of bracketsOf(layout, system)) {
     if (line.y0 > top) continue;
     const at = starts.findLastIndex((start) => line.x0 > start - 1.5 * space);
@@ -1089,7 +1149,9 @@ export function setTies(parts: readonly { bars: Bar[]; layout: Layout; system: S
   parts.forEach(({ bars, layout, system }, at) => {
     const { space } = system;
     const right = system.staves[0].x1;
-    const line = bars.flatMap((bar, i) => bar.events.map((event) => ({ event, bar: i })));
+    const line = bars.flatMap((bar, i) =>
+      bar.events.filter(({ grace }) => !grace).map((event) => ({ event, bar: i })),
+    );
     const starts: number[] = [0];
     for (const bar of bars) starts.push(starts.at(-1)! + bar.length);
     const begin = ({ event, bar }: (typeof line)[number]) => starts[bar] + event.onset;

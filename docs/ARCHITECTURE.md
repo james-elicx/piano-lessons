@@ -40,7 +40,9 @@ index and everything about a user, R2 has the score files. A guest needs no acco
    takes the exact outlines from the page and names each by comparing it with `templates.json` and
    `letters.json`. No machine learning, and no guess is kept quiet: a bar that does not add up, an
    accidental without a note or a symbol without a name is a doubt, and a score with doubts is left
-   out. It knows the music fonts of these two sites only, and cannot read scans. `page.ts` gets the
+   out. It knows the music fonts of these two sites, and every font that numbers its symbols the
+   standard way (SMuFL), as MuseScore's do: `smufl.ts` has their names. It cannot read scans.
+   `file.ts` turns single PDFs into `.mxl` files. `page.ts` gets the
    shapes, `layout.ts` the systems, `bars.ts` the notes and rhythm, `read.ts` the doubts. It uses
    `mupdf`, which is AGPL: keep it out of the app itself.
 

@@ -1,5 +1,6 @@
 // Sorts what is on a page into systems, staves, symbols, lines and words.
 import type { Box, Shape } from "./page.ts";
+import { isNumbered, numberedName } from "./smufl.ts";
 import { rulesOf, stavesOf, type Rule, type Staff } from "./staves.ts";
 import { letterOf, nameOf, type Outline, outlineOf } from "./symbols.ts";
 
@@ -53,7 +54,20 @@ export function layoutOf(shapes: readonly Shape[]): Layout | null {
   const staves = stavesOf(across).sort((a, b) => a.top - b.top);
   if (!staves.length) return null;
   const space = staves[0].space;
+  const headSize = Math.max(
+    0,
+    ...shapes
+      .filter(isNumbered)
+      .flatMap((shape) => (isHead(numberedName(shape)) ? shape.size : [])),
+  );
   const named = shapes.map((shape) => {
+    if (isNumbered(shape)) {
+      const name = numberedName(shape);
+      const small = shape.size < 0.85 * headSize;
+      if (small && isHead(name)) return { shape, name: "grace", letter: null };
+      if (small && name?.startsWith("flag")) return { shape, name: "grace-flag", letter: null };
+      return { shape, name, letter: null };
+    }
     const outline = symbolOutline(shape, space);
     const name = outline && nameOf(outline);
     return { shape, name, letter: outline && !name ? letterOf(outline) : null };
@@ -145,6 +159,8 @@ export function layoutOf(shapes: readonly Shape[]): Layout | null {
     unknown,
   };
 }
+
+const isHead = (name: string | null) => name?.startsWith("head") ?? false;
 
 const digitIn = (name: string | null) => /^digit-(\d)$/.exec(name ?? "")?.[1];
 

@@ -1,4 +1,5 @@
 // Writes the bars down as MusicXML for one piano.
+import { strToU8, zipSync } from "fflate";
 import type { Bar, Clef, Event, Note } from "./bars.ts";
 
 /** Ticks in a quarter note: thirds and 32nds both fit. */
@@ -62,6 +63,15 @@ ${lines.filter(Boolean).join("\n")}
 </score-partwise>
 `;
 }
+
+/** The same, packed the way notation programs do. */
+export const mxlOf = (xml: string) =>
+  zipSync({
+    "META-INF/container.xml": strToU8(
+      '<?xml version="1.0"?><container><rootfiles><rootfile full-path="score.musicxml"/></rootfiles></container>',
+    ),
+    "score.musicxml": strToU8(xml),
+  });
 
 export const isPickup = (bars: readonly Bar[]) =>
   bars.length > 1 && bars[0].length < bars[1].length - 0.01;

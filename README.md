@@ -59,6 +59,12 @@ To add the beginner arrangements, with a second folder outside the project:
 Then `node scripts/catalogue/build.ts <folder> <sites>` writes `catalogue/built/`. Leave out
 `<sites>` for PDMX alone.
 
+### A PDF of your own
+
+`node scripts/pdf-scores/file.ts <score.pdf>` writes an `.mxl` file beside the PDF, to add in the app
+like any other. It reads PDFs that MuseScore made, not scans or photos, and lists what to compare
+with the PDF.
+
 ### Put them in the app
 
 `node scripts/catalogue/pack.ts` writes `catalogue/upload/`, one file per piece with its title,

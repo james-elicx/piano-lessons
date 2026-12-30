@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vite-plus/test";
 import { importMusicXml } from "@/lib/import/musicxml";
-import type { Bar, Event } from "@/scripts/pdf-scores/bars";
+import { type Bar, type Event, readSystem } from "@/scripts/pdf-scores/bars";
 import { creditsOf } from "@/scripts/pdf-scores/credits";
+import type { Layout, Mark } from "@/scripts/pdf-scores/layout";
 import { toMusicXml } from "@/scripts/pdf-scores/musicxml";
 import { SITES } from "@/scripts/pdf-scores/sites";
+import { numberedName } from "@/scripts/pdf-scores/smufl";
 
 const note = (staff: number, onset: number, length: number, step: string, octave: number) =>
   ({
@@ -71,6 +73,80 @@ describe("what was read from a PDF", () => {
       score.notes.filter((note) => note.hand === hand).map((note) => note.midi);
     expect(played("right")).toEqual([72, 74, 76, 77, 79, 72, 74, 76, 77, 72]);
     expect(played("left")).toEqual([48, 55, 48, 48]);
+  });
+});
+
+describe("a page", () => {
+  /** Two systems of one staff with two bars each, lines 10 apart, a whole note in every bar. */
+  const mark = (name: string, x: number, y: number, half = 6): Mark => ({
+    name,
+    x,
+    y,
+    x0: x - half,
+    x1: x + half,
+    y0: y - 5,
+    y1: y + 5,
+  });
+  const down = (x: number, y0: number, y1: number) => ({ x0: x, x1: x, y0, y1, thickness: 1 });
+  const systems = [100, 300].map((top) => ({
+    space: 10,
+    staves: [{ x0: 0, x1: 400, top, bottom: top + 40, space: 10 }],
+  }));
+  const layoutWith = (...more: Mark[]): Layout => ({
+    systems,
+    marks: [
+      ...systems.flatMap(({ staves: [{ top }] }) => [
+        mark("clef-g", 15, top + 20),
+        mark("head-whole", 80, top + 20),
+        mark("head-whole", 280, top + 20),
+      ]),
+      ...more,
+    ],
+    words: [],
+    down: systems.flatMap(({ staves: [{ top }] }) =>
+      [0, 200, 400].map((x) => down(x, top, top + 40)),
+    ),
+    across: [],
+    beams: [],
+    curves: [],
+    unknown: [],
+  });
+  const read = (layout: Layout) => {
+    const running = {
+      fifths: 0,
+      time: { beats: 4, beatType: 4 },
+      clefs: [],
+      beams: 0,
+      written: { fifths: 0, time: "", clefs: [] },
+    };
+    return systems.flatMap((system) => readSystem(layout, system, running));
+  };
+
+  it("has the sign to jump to in the bar it stands over, in the system under it", () => {
+    // Closer to the system above, as MuseScore prints it.
+    const bars = read(layoutWith(mark("segno", 198, 200)));
+    expect(bars.map(({ segno }) => segno)).toEqual([false, false, false, true]);
+  });
+
+  it("has small notes right before the note they lead to", () => {
+    const bars = read(layoutWith(mark("grace", 262, 115, 4)));
+    expect(bars.map(({ length }) => length)).toEqual([4, 4, 4, 4]);
+    const [small, main] = bars[1].events;
+    expect(small).toMatchObject({ grace: true, onset: 0, voice: main.voice });
+    expect(small.notes[0]).toMatchObject({ step: "C", octave: 5 });
+    expect(main.grace).toBeUndefined();
+  });
+
+  it("knows the symbols newer fonts have a number for, and no others", () => {
+    const name = (text: string) => numberedName({ text } as Parameters<typeof numberedName>[0]);
+    expect(["\ue050", "\ue0a4", "\ue084", "\ue4e6", "\ue261"].map(name)).toEqual([
+      "clef-g",
+      "head-black",
+      "digit-4",
+      "rest-8",
+      "natural",
+    ]);
+    expect(name("\ue0f5")).toBeNull();
   });
 });
 
