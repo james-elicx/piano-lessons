@@ -155,11 +155,7 @@ test("progress, favourites and settings follow the account", async ({ page, brow
   await expect(other.locator("main section:has(h2[id^=row-])").first()).toContainText("Favourites");
 
   const mine = other.getByRole("region", { name: "In progress" });
-  await listOf(other)
-    .getByRole("listitem")
-    .filter({ hasText: "Ode to Joy" })
-    .getByRole("button", { name: /More actions/ })
-    .click();
+  await mine.getByRole("button", { name: "More actions for Ode to Joy" }).click();
   await other.getByRole("menuitem", { name: "Clear progress" }).click();
   await expect(mine).toHaveCount(0);
   await other.getByRole("button", { name: "Undo" }).click();

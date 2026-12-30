@@ -208,7 +208,7 @@ export function Shelf({
             )}
             {!looking && (
               <>
-                <NowStrip items={inProgress} reading={reading} />
+                <NowStrip items={inProgress} reading={reading} actions={actions} />
                 <QuickChoices {...choices} />
                 {rows.map((row) => (
                   <PieceRow key={row.id} row={row} actions={actions} onSeeAll={choose} />

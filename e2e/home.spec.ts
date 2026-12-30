@@ -37,6 +37,16 @@ test("a practised piece is first among what to carry on with", async ({ page }) 
     );
   await expect.poll(blank).toBe(0);
   await page.screenshot({ path: "test-results/home-in-progress.png" });
+
+  // It can be dropped right there, also by a guest, and the piece itself stays.
+  await inProgress.getByRole("button", { name: "More actions for Ode to Joy" }).click();
+  await page.getByRole("menuitem", { name: "Clear progress" }).click();
+  await expect(inProgress).toHaveCount(0);
+  const card = shelf.getByRole("listitem").filter({ hasText: "Ode to Joy" });
+  await expect(card).toContainText("Built in");
+  await expect(card).not.toContainText("%");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(card).toContainText("%");
   await inProgress.getByRole("link", { name: "Ode to Joy" }).click();
   await page.waitForURL(/\/practice\//);
 });

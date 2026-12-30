@@ -33,12 +33,14 @@ export function PieceMenu({
   const [shown, setShown] = useState<"rename" | "delete" | null>(null);
   const [names, setNames] = useState({ title: "", composer: "" });
   const close = () => setShown(null);
+  /** The piece itself is not theirs to delete, so it stays for the next time. */
+  const stays = Boolean(account || item.starter || catalogue);
 
   const report = (error: unknown) => toast({ message: (error as Error).message });
   // The piece and its button are gone, so give keyboard users a place to carry on from.
   const leave = () => document.getElementById("library")?.focus({ preventScroll: true });
 
-  /** For a guest the piece goes, for a user only what they did with it. */
+  /** Music a guest added goes, of anything else only what they did with it. */
   const forget = async (message: string) => {
     try {
       const undo = await deletePiece(entry!.id);
@@ -86,16 +88,7 @@ export function PieceMenu({
   };
   const items: MenuItem[] = [
     ...(onAbout ? [{ label: "About", icon: "info" as const, onSelect: onAbout }] : []),
-    ...(!account && entry
-      ? [
-          rename,
-          {
-            label: "Delete",
-            icon: "trash" as const,
-            onSelect: () => void forget(`Deleted ${title}`),
-          },
-        ]
-      : []),
+    ...(!account && entry ? [rename] : []),
     ...(canChange(item, account) ? [rename] : []),
     ...(account?.admin && catalogue
       ? [
@@ -106,13 +99,19 @@ export function PieceMenu({
           },
         ]
       : []),
-    ...(account && entry
+    ...(entry
       ? [
-          {
-            label: "Clear progress",
-            icon: "restart" as const,
-            onSelect: () => void forget(`Cleared your progress in ${title}`),
-          },
+          stays
+            ? {
+                label: "Clear progress",
+                icon: "restart" as const,
+                onSelect: () => void forget(`Cleared your progress in ${title}`),
+              }
+            : {
+                label: "Delete",
+                icon: "trash" as const,
+                onSelect: () => void forget(`Deleted ${title}`),
+              },
         ]
       : []),
     ...(canChange(item, account)
