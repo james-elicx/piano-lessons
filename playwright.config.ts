@@ -12,18 +12,19 @@ export default defineConfig({
   testDir: "e2e",
   outputDir: "test-results",
   fullyParallel: true,
-  workers: ci ? 2 : 6,
+  // The app, its server and Chrome share two cores there. Being slow is not a failure.
+  workers: ci ? 1 : 6,
   forbidOnly: ci,
-  retries: ci ? 1 : 0,
   reporter: ci ? [["list"], ["github"]] : "list",
-  timeout: 45_000,
+  timeout: ci ? 120_000 : 45_000,
+  expect: { timeout: ci ? 30_000 : 5000 },
   use: {
     baseURL: "http://localhost:5274",
     channel: "chrome",
     viewport: { width: 1440, height: 900 },
     launchOptions: { args: [...graphics, "--mute-audio"] },
     screenshot: "only-on-failure",
-    trace: ci ? "on-first-retry" : "off",
+    trace: ci ? "retain-on-failure" : "off",
   },
   webServer: {
     command: "vp dev --port 5274 --strictPort",

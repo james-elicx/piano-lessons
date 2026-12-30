@@ -41,8 +41,8 @@ export default defineConfig(({ command }) => ({
   resolve: { alias: { "@": import.meta.dirname } },
   // scripts/catalogue/ writes thousands of files here, which are nothing to the app.
   server: { watch: { ignored: [`${import.meta.dirname}/catalogue/**`] } },
-  // GitHub's computers are several times slower than a laptop.
-  test: { include: ["tests/**/*.test.ts"], testTimeout: process.env.CI ? 30_000 : 5000 },
+  // Only stops a test that hangs. No test may depend on how fast the computer is.
+  test: { include: ["tests/**/*.test.ts"], testTimeout: 60_000 },
   // Unit tests are plain TypeScript: the Worker plugins reject the test runner's environment.
   plugins: lazyPlugins(() =>
     process.env.VITEST

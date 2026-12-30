@@ -1,4 +1,10 @@
-import { expect, type Page, test as base } from "@playwright/test";
+import {
+  type ElementHandle,
+  expect,
+  type Locator,
+  type Page,
+  test as base,
+} from "@playwright/test";
 
 declare global {
   interface Window {
@@ -51,10 +57,14 @@ export interface PlayedNote {
   at: number;
 }
 
-/** Plays with the page's own timers, so Playwright's round trips do not disturb the timing. */
-export const perform = (page: Page, notes: PlayedNote[], leadMs = 0) =>
+/**
+ * Plays with the page's own timers, so Playwright's round trips do not disturb the timing. To play
+ * along with the app, give the button that starts it: both clocks then start together.
+ */
+export const perform = async (page: Page, notes: PlayedNote[], leadMs = 0, start?: Locator) =>
   page.evaluate(
-    async ({ notes, leadMs }) => {
+    async ({ notes, leadMs, button }) => {
+      button?.click();
       const start = performance.now() + leadMs;
       await Promise.all(
         notes.map(
@@ -75,7 +85,11 @@ export const perform = (page: Page, notes: PlayedNote[], leadMs = 0) =>
         ),
       );
     },
-    { notes, leadMs },
+    {
+      notes,
+      leadMs,
+      button: ((await start?.elementHandle()) ?? null) as ElementHandle<HTMLElement> | null,
+    },
   );
 
 /** Even or written rhythm: `beats` are the gaps after each note. */

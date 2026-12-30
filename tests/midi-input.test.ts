@@ -299,8 +299,10 @@ test("connecting again waits for the old port to finish closing", async () => {
   piano.closeDelay = 20;
   const { midi, log } = await connected(piano);
   await midi.connect();
-  await new Promise((resolve) => setTimeout(resolve, 40));
-  expect(midi.state.status).toBe("connected");
+  await vi.waitFor(() => {
+    expect(piano.connection).toBe("open");
+    expect(midi.state.status).toBe("connected");
+  });
   piano.send(0x90, 60, 70);
   expect(log).toEqual(["lost", "on 60"]);
 });

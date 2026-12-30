@@ -40,9 +40,9 @@ test("playing in time is judged against the beat", async ({ page }) => {
   await page.getByRole("button", { name: "Next step" }).click();
   await page.getByRole("radio", { name: "In time" }).check({ force: true });
   await page.getByRole("slider", { name: "Speed" }).fill("1.5");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
   // 150% of 88 bpm, after one bar of count-in.
-  await perform(page, melody(KEYS, BEATS, 132), (4 * 60_000) / 132);
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  await perform(page, melody(KEYS, BEATS, 132), (4 * 60_000) / 132, start);
   const inTime = page.locator("dt", { hasText: "In time" }).locator("+ dd");
   await expect(inTime).toHaveText("100%");
 });
