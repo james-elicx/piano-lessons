@@ -99,6 +99,8 @@ mark them with a `Piano Lessons:` comment.
 - `vp dev` makes a local D1 and R2 in `.cloudflare/state` and applies `migrations/` when it starts
   (`scripts/local-worker.ts`). The tests in `e2e/` start a second server with its own, in
   `.cloudflare/e2e`. `vp preview` does not do this, so it has no database.
+- On GitHub (`.github/workflows/ci.yml`) the browser tests run on the flat keyboard, because there is no
+  graphics card. Only `e2e/stage.spec.ts` draws in 3D there. `CI=1 vp run test:e2e` does the same here.
 - A migration that was deployed is never edited: add the next one. The tables of better-auth are made
   by its own generator.
 - Browser-only modules (three, verovio, Web Audio) are loaded from effects or dynamic imports, never

@@ -72,15 +72,3 @@ test("a wrong key brings a hint, and a second one shows the key", async ({ page 
   await tap(page, 61);
   await expect(page.getByText(/That was a black key\. This is [D-G]/)).toBeVisible();
 });
-
-test("the keys are there when no hands are shown", async ({ page }) => {
-  const problems: string[] = [];
-  page.on("console", (message) => {
-    if (message.text().includes("GL_INVALID")) problems.push(message.text());
-  });
-  await page.goto("/read");
-  await expect(page.locator("canvas").first()).toBeVisible();
-  // Long enough for the 3D piano to load and draw.
-  await page.waitForTimeout(4000);
-  expect(problems).toEqual([]);
-});

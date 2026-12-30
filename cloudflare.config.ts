@@ -10,6 +10,11 @@ export default defineConfig({
       notFoundHandling: "none",
       runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*"],
     },
+    /** Logs and traces of every request, in the dashboard under Observability. */
+    observability: {
+      logs: { enabled: true },
+      traces: { enabled: true },
+    },
     env: {
       ASSETS: bindings.assets(),
       IMAGES: bindings.images(),

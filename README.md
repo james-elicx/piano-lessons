@@ -21,6 +21,7 @@ Open the printed address in **Chrome or Edge** (Safari has no Web MIDI). Plug in
 
 To check a change: `vp check`, `vp test` and `vp run test:e2e`. Run `vp dev` or `vp build` once before
 the first `vp check`, because that writes the types of the Cloudflare bindings.
+GitHub runs the same checks, side by side, on `main` and on pull requests.
 
 ## Bring your own music
 

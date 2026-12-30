@@ -110,10 +110,14 @@ describe("uploading", () => {
 
   it("makes public only what has an open licence, unless told otherwise", async () => {
     server();
-    const visible = async (audience: Audience) =>
-      [...(await run([open, doubtful], audience)).values()].map(
-        (outcome) => outcome.ok && outcome.public,
-      );
+    // By name: they are sent side by side, so either can be done first.
+    const visible = async (audience: Audience) => {
+      const outcomes = await run([open, doubtful], audience);
+      return [open, doubtful].map(({ name }) => {
+        const outcome = outcomes.get(name);
+        return outcome?.ok && outcome.public;
+      });
+    };
     expect(await visible("open")).toEqual([true, false]);
     expect(await visible("me")).toEqual([false, false]);
     expect(await visible("everyone")).toEqual([true, true]);
