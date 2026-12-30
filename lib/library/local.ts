@@ -108,15 +108,6 @@ export async function deletePiece(id: string): Promise<(() => Promise<void>) | n
   return undo;
 }
 
-/** A picture of the first lines, as SVG text. A new version of how covers look has its own. */
-export const getCover = (id: string, version: number): Promise<string | undefined> =>
-  transact(["covers"], "readonly", (store) =>
-    ask<string | undefined>(store("covers").get([id, version])),
-  );
-
-export const saveCover = (id: string, version: number, svg: string): Promise<void> =>
-  transact(["covers"], "readwrite", async (store) => void store("covers").put(svg, [id, version]));
-
 export async function getProgress(pieceId: string): Promise<PieceProgress> {
   const progress = await transact(["progress"], "readonly", (store) =>
     ask<PieceProgress | undefined>(store("progress").get(pieceId)),

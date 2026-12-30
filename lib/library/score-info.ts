@@ -3,7 +3,7 @@ import type { CataloguePiece } from "./catalogue";
 type Without<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
 /** What is known about a score besides its names: a column in the database, and part of packed files. */
-export type ScoreInfo = Without<CataloguePiece, "id" | "title" | "composer" | "public" | "cover">;
+export type ScoreInfo = Without<CataloguePiece, "id" | "title" | "composer" | "public">;
 
 export interface ScoreDetails {
   title: string;

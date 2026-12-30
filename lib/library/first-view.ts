@@ -1,13 +1,14 @@
 // What the server puts into the home page, so that the right pieces are there before any script runs.
-import { browse, browseItems, countGenres, NO_FILTERS } from "./browse";
+import { browseItems } from "./browse";
 import type { CataloguePiece } from "./catalogue";
 import type { PieceRow } from "./remote";
+import { addCounts, type Counts, countItems, ownRows, themeRows } from "./rows";
+import { STARTERS } from "./starters";
 
-/** The pieces a list begins with, and what the page says about all of it. The rest comes after. */
+/** The pieces in the rows of the home page, and what it says about all of them. The rest comes after. */
 export interface ListStart {
   pieces: CataloguePiece[];
-  total: number;
-  genres: Record<string, number>;
+  counts: Counts;
 }
 
 export interface FirstView extends ListStart {
@@ -15,27 +16,26 @@ export interface FirstView extends ListStart {
   mine: { pieces: PieceRow[]; favourites: string[]; reading: unknown } | null;
 }
 
-/** The page shows 60. The others stand in for those that are in progress, which have their own place. */
-const ENOUGH = 120;
+/** The counts leave out the starters, which the browser has itself. */
+export function startOf(catalogue: readonly CataloguePiece[]): ListStart {
+  const items = browseItems([], STARTERS, catalogue);
+  const counts = countItems(items.filter((item) => item.catalogue));
+  const rows = [...ownRows(items, new Set()), ...themeRows(items, counts)];
+  return {
+    pieces: rows.flatMap((row) => row.items.flatMap((item) => item.catalogue ?? [])),
+    counts,
+  };
+}
 
-export const startOf = (catalogue: readonly CataloguePiece[]): ListStart => ({
-  pieces: browse(browseItems([], [], catalogue), NO_FILTERS)
-    .slice(0, ENOUGH)
-    .map((item) => item.catalogue!),
-  total: catalogue.length,
-  genres: countGenres(catalogue),
-});
-
-/** `opened` are pieces from anywhere in these lists that have to be there too. */
-export function joinStarts(starts: ListStart[], opened: readonly CataloguePiece[]): ListStart {
-  const genres: Record<string, number> = {};
-  for (const [genre, count] of starts.flatMap((start) => Object.entries(start.genres)))
-    genres[genre] = (genres[genre] ?? 0) + count;
-  const all = [...starts.flatMap(({ pieces }) => pieces), ...opened];
+/**
+ * `more` are pieces from anywhere in these lists that have to be there too. The best of several lists
+ * are among the best of each, so the rows are still right.
+ */
+export function joinStarts(starts: ListStart[], more: readonly CataloguePiece[]): ListStart {
+  const all = [...starts.flatMap(({ pieces }) => pieces), ...more];
   return {
     pieces: [...new Map(all.map((piece) => [piece.id, piece])).values()],
-    total: starts.reduce((sum, { total }) => sum + total, 0),
-    genres,
+    counts: addCounts(starts.map(({ counts }) => counts)),
   };
 }
 

@@ -21,9 +21,6 @@ export type UploadOutcome =
     }
   | Failure;
 
-/** Draws the first line of a score. In the browser it uses the engraver of the app. */
-export type DrawCover = (musicxml: string) => Promise<string>;
-
 interface Known {
   hash: string;
   id: string;
@@ -40,12 +37,10 @@ export async function uploadFiles<F extends ReadableFile>(
   files: readonly F[],
   {
     audience,
-    draw,
     signal,
     onOutcome,
   }: {
     audience: Audience;
-    draw: DrawCover;
     signal: AbortSignal;
     onOutcome: (file: F, outcome: UploadOutcome) => void;
   },
@@ -71,7 +66,7 @@ export async function uploadFiles<F extends ReadableFile>(
     await inParallel(batch, signal, async ({ file, bytes, hash }) => {
       const before = known.get(hash);
       const outcome = await (
-        before ? again(before, audience) : upload(file.name, bytes, audience, draw)
+        before ? again(before, audience) : upload(file.name, bytes, audience)
       ).catch((error: unknown) => explain(error, file.name));
       onOutcome(file, outcome);
     });
@@ -96,12 +91,10 @@ async function upload(
   name: string,
   bytes: ArrayBuffer,
   audience: Audience,
-  draw: DrawCover,
 ): Promise<UploadOutcome> {
-  const { details, cover, warnings } = await describe(name, bytes, draw);
+  const { details, warnings } = await describe(name, bytes);
   const form = new FormData();
   form.set("file", new Blob([bytes]));
-  if (cover) form.set("cover", cover);
   form.set("details", JSON.stringify(details));
   const isPublic = audience === "everyone" || (audience === "open" && isOpenLicence(details.info));
   form.set("public", String(isPublic));
@@ -123,12 +116,11 @@ async function upload(
 async function describe(
   name: string,
   bytes: ArrayBuffer,
-  draw: DrawCover,
-): Promise<{ details: ScoreDetails; cover: string | null; warnings: ImportWarning[] }> {
+): Promise<{ details: ScoreDetails; warnings: ImportWarning[] }> {
   const packed = unpackScore(new Uint8Array(bytes));
   if (packed) {
-    const { cover, ...details } = packed;
-    return { details, cover, warnings: [] };
+    const { cover: _, ...details } = packed;
+    return { details, warnings: [] };
   }
   const [{ importFile }, { levelOf }, { entryFor }] = await Promise.all([
     import("@/lib/import"),
@@ -150,8 +142,6 @@ async function describe(
         genres: [],
       },
     },
-    // A score without a picture is still a score.
-    cover: await draw(imported.musicxml).catch(() => null),
     warnings: imported.score.warnings,
   };
 }

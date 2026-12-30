@@ -7,9 +7,6 @@ export const COVER = { width: 360, height: 144, zoom: 0.76 };
 /** Room beside the staves: braces and bar numbers are printed left of them. */
 const EDGE = { left: 14, right: 4 };
 
-/** Change this when covers look different, so stored ones are drawn again. */
-export const COVER_VERSION = 3;
-
 /**
  * What to engrave for a cover. The height is generous, so only the zoom decides the size. Metronome
  * marks are left out: their little note needs a music font of 100 kB in every picture.
@@ -22,7 +19,7 @@ export const coverRequest = (musicxml: string): EngraveRequest => ({
 });
 
 /**
- * The first line of a score as one picture, to be used in an <img>. That keeps thousands of shapes
+ * The first line of a score as one picture, for the packed files of the catalogue. That keeps thousands of shapes
  * out of the page, but the page's styles do not reach inside, so it brings the few it needs.
  */
 export function coverSvg(sheet: EngravedSheet): string {

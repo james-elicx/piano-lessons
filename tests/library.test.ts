@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { barCount, clock, percent, shortName, splitTitle } from "@/components/library/format";
+import { barCount, clock, percent, shortName, shortTitle } from "@/components/library/format";
 import { odeToJoy } from "@/lib/dev/fixture";
 import { addFile } from "@/lib/library/add-file";
 import { StorageError } from "@/lib/library/db";
@@ -158,8 +158,16 @@ describe("words", () => {
   });
 
   it("writes lengths and bars", () => {
-    expect(splitTitle("Canon in D (easy arrangement)")).toEqual(["Canon in D", "easy arrangement"]);
-    expect(splitTitle("(Sittin' On) The Dock")).toEqual(["(Sittin' On) The Dock", null]);
+    for (const title of [
+      "Canon in D (easy arrangement)",
+      "Canon in D for easy piano",
+      "Canon in D",
+    ])
+      expect(shortTitle(title)).toBe("Canon in D");
+    expect(shortTitle("Symphony No. 5 (1st movement) Piano solo")).toBe(
+      "Symphony No. 5 (1st movement)",
+    );
+    expect(shortTitle("(Sittin' On) The Dock")).toBe("(Sittin' On) The Dock");
     expect([clock(20), clock(185.4), barCount(1)]).toEqual(["0:20", "3:05", "1 bar"]);
   });
 });

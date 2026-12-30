@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { drawCover } from "@/components/sheet/draw-cover";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import type { Account } from "@/lib/account/types";
@@ -28,7 +27,7 @@ export function MovePanel({ account }: { account: Account }) {
     setBusy(true);
     const { moveToAccount, waitingHere } = await import("@/lib/library/move");
     try {
-      await moveToAccount(drawCover);
+      await moveToAccount();
       toast({ message: "Your pieces and progress are in your account now" });
     } catch (error) {
       toast({ message: (error as Error).message });

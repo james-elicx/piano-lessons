@@ -49,7 +49,7 @@ test("notes are learned in a round, turn into a tune, and are remembered", async
   await expect(page.getByRole("heading", { name: /You just read Ode to Joy/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Your pieces" }).click();
-  await expect(page.getByText(/You can read [2-7] of 40 notes/)).toBeVisible();
+  await expect(page.getByText(/^[2-7] of 40 notes known$/)).toBeVisible();
 });
 
 test("a wrong key brings a hint, and a second one shows the key", async ({ page }) => {

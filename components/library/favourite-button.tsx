@@ -13,7 +13,7 @@ export function FavouriteButton({
   item: BrowseItem;
   size?: "small";
   className?: string;
-  onToggle: () => void;
+  onToggle: (button: HTMLElement) => void;
 }) {
   return (
     <IconButton
@@ -21,8 +21,8 @@ export function FavouriteButton({
       label={item.favourite ? "Remove from favourites" : "Add to favourites"}
       aria-pressed={item.favourite}
       size={size}
-      onClick={onToggle}
-      className={`bg-panel! text-ink! hover:bg-raised! aria-pressed:border-transparent! aria-pressed:[&_svg]:fill-current ${className}`}
+      onClick={(event) => onToggle(event.currentTarget)}
+      className={`aria-pressed:border-transparent! aria-pressed:bg-transparent! aria-pressed:text-ink! aria-pressed:hover:bg-raised! aria-pressed:[&_svg]:fill-current ${className}`}
     />
   );
 }

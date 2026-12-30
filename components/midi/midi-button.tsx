@@ -16,8 +16,11 @@ const LABEL: Record<Exclude<MidiStatus, "connected">, string> = {
   error: "Piano not responding",
 };
 
-/** Connection state of the MIDI piano, with device choice and help. Used on every page. */
-export function MidiButton() {
+/**
+ * Connection state of the MIDI piano, with device choice and help. Used on every page. `compact` leaves
+ * out the words on a phone.
+ */
+export function MidiButton({ compact = false }: { compact?: boolean }) {
   const midi = useMidi();
   const connected = midi.status === "connected";
   const label =
@@ -31,11 +34,15 @@ export function MidiButton() {
       trigger={(props) => (
         <Button
           {...props}
-          className="max-w-[min(17rem,55vw)] min-w-0 shrink!"
+          className={`max-w-[min(17rem,55vw)] min-w-0 shrink! ${compact ? "max-md:w-9 max-md:px-0 max-md:pointer-coarse:w-11" : ""}`}
           onClick={() => midi.status === "idle" && void midi.connect()}
         >
-          {connected ? <KeyLight /> : <Icon name="piano" size={18} className="-ml-0.5" />}
-          <span className="truncate" aria-live="polite">
+          {connected ? (
+            <KeyLight />
+          ) : (
+            <Icon name="piano" size={18} className={compact ? "md:-ml-0.5" : "-ml-0.5"} />
+          )}
+          <span className={`truncate ${compact ? "max-md:sr-only" : ""}`} aria-live="polite">
             {label}
           </span>
         </Button>

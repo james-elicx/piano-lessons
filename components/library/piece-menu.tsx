@@ -86,7 +86,7 @@ export function PieceMenu({
   };
   const items: MenuItem[] = [
     ...(onAbout ? [{ label: "About", icon: "info" as const, onSelect: onAbout }] : []),
-    ...(!account
+    ...(!account && entry
       ? [
           rename,
           {
@@ -120,6 +120,7 @@ export function PieceMenu({
       : []),
   ];
 
+  if (!items.length) return null;
   return (
     <>
       <Menu
@@ -130,7 +131,7 @@ export function PieceMenu({
             icon="more"
             label={`More actions for ${title}`}
             size="small"
-            className={`bg-panel! text-ink! hover:bg-raised! ${className}`}
+            className={className}
           />
         )}
         items={items}

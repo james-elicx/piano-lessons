@@ -6,13 +6,13 @@ import * as local from "./local";
 import * as remote from "./remote";
 import { STARTERS } from "./starters";
 import type { LibraryEntry } from "./summary";
-import { type DrawCover, uploadFiles } from "./upload";
+import { uploadFiles } from "./upload";
 
 /** How many pieces are waiting here. A guest who only looked around has none. */
 export const waitingHere = async () => (await local.listPieces()).length;
 
 /** Each piece leaves this browser once it has arrived, so trying again carries on. */
-export async function moveToAccount(draw: DrawCover): Promise<void> {
+export async function moveToAccount(): Promise<void> {
   const [entries, there, catalogue] = await Promise.all([
     local.listPieces(),
     remote.listPieces(),
@@ -29,7 +29,7 @@ export async function moveToAccount(draw: DrawCover): Promise<void> {
   const newKeys = new Map<string, string>();
 
   for (const entry of entries) {
-    const id = await destination(entry, byFile, draw);
+    const id = await destination(entry, byFile);
     const [here, known] = await Promise.all([local.getProgress(entry.id), remote.getProgress(id)]);
     const steps = Object.entries(here.steps).filter(
       ([step, { lastPlayedAt }]) => lastPlayedAt > (known.steps[step]?.lastPlayedAt ?? 0),
@@ -64,7 +64,6 @@ export async function moveToAccount(draw: DrawCover): Promise<void> {
 async function destination(
   entry: LibraryEntry,
   byFile: ReadonlyMap<string, CataloguePiece>,
-  draw: DrawCover,
 ): Promise<string> {
   const { kind, fileName } = entry.source;
   const starter = kind === "starter" && STARTERS.find(({ file }) => file === fileName);
@@ -84,7 +83,6 @@ async function destination(
     ],
     {
       audience: "me",
-      draw,
       signal: new AbortController().signal,
       onOutcome: (_, outcome) => {
         if (!outcome.ok) throw new Error(outcome.message);

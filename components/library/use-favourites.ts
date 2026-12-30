@@ -27,10 +27,9 @@ export function useFavourites(given: string[] | null) {
     (key: string, on: boolean) => {
       const show = (marked: boolean) =>
         setFavourites((now) => {
-          const next = new Set(now);
-          if (marked) next.add(key);
-          else next.delete(key);
-          return next;
+          const others = [...now].filter((other) => other !== key);
+          // The latest is first, as in storage.
+          return new Set(marked ? [key, ...others] : others);
         });
       // The heart fills at once; storage follows.
       show(on);

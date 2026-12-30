@@ -8,6 +8,8 @@ import {
   oldFile,
   scoreFile,
 } from "./catalogue";
+import { kindsOf } from "./kinds";
+import { type RowId, ROW_TESTS } from "./row-tests";
 import type { Starter } from "./starters";
 import type { LibraryEntry } from "./summary";
 
@@ -57,6 +59,11 @@ export type Sort = (typeof SORTS)[number];
 export interface Filters {
   text: string;
   level: Level | null;
+  /** One of KINDS. */
+  kind: string | null;
+  composer: string | null;
+  /** Everything that belongs in this row of the home page. */
+  row: RowId | null;
   genre: string | null;
   source: Source | null;
   rights: Rights | null;
@@ -68,6 +75,9 @@ export interface Filters {
 export const NO_FILTERS: Filters = {
   text: "",
   level: null,
+  kind: null,
+  composer: null,
+  row: null,
   genre: null,
   source: null,
   rights: null,
@@ -75,8 +85,9 @@ export const NO_FILTERS: Filters = {
   sort: "popular",
 };
 
-export const isFiltered = ({ text, level, genre, source, rights, favourites }: Filters) =>
-  Boolean(text.trim() || level || genre || source || rights || favourites);
+/** The order does not leave anything out. */
+export const isFiltered = (filters: Filters) =>
+  Object.values({ ...filters, text: filters.text.trim(), sort: null }).some(Boolean);
 
 /**
  * What a favourite is remembered by. A piece from the catalogue keeps it when it is opened and goes
@@ -197,12 +208,15 @@ export const searchable = (text: string) =>
     .trim();
 
 export function browse(items: readonly BrowseItem[], filters: Filters): BrowseItem[] {
-  const { level, genre, source, rights, favourites, sort } = filters;
+  const { level, kind, composer, row, genre, source, rights, favourites, sort } = filters;
   const words = searchable(filters.text).split(" ").filter(Boolean);
   return items
     .filter(
       (item) =>
         (!level || item.level === level) &&
+        (!kind || kindsOf(item.title).includes(kind)) &&
+        (!composer || item.composer === composer) &&
+        (!row || (item.source !== "own" && ROW_TESTS[row](item))) &&
         (!genre || item.catalogue?.genres.includes(genre)) &&
         (!source || item.source === source) &&
         (!rights || hasRights(item, rights)) &&
@@ -241,7 +255,7 @@ const liked = (item: BrowseItem) => {
   const rank = item.catalogue?.source === "flowkey" ? item.catalogue.rank : undefined;
   return rank === undefined ? UNCOUNTED : 90_000 / (rank + 10);
 };
-const popular: Order = (a, b) => first(a) - first(b) || liked(b) - liked(a);
+export const popular: Order = (a, b) => first(a) - first(b) || liked(b) - liked(a);
 
 /** A few perfect votes say less than thousands of good ones, so small counts lean to the average. */
 const trusted = (item: BrowseItem) => {
@@ -258,18 +272,3 @@ const ORDER: Record<Sort, Order> = {
   shortest: (a, b) => (a.seconds ?? 1e9) - (b.seconds ?? 1e9) || popular(a, b),
   title: (a, b) => a.title.localeCompare(b.title, "en", { numeric: true }),
 };
-
-/** How many pieces each genre has. */
-export function countGenres(catalogue: readonly CataloguePiece[]): Record<string, number> {
-  const counts: Record<string, number> = {};
-  for (const genre of catalogue.flatMap((piece) => piece.genres))
-    counts[genre] = (counts[genre] ?? 0) + 1;
-  return counts;
-}
-
-/** Genres worth offering, the most common first. */
-export const commonGenres = (counts: Record<string, number>): string[] =>
-  Object.entries(counts)
-    .filter(([, count]) => count >= 10)
-    .sort((a, b) => b[1] - a[1])
-    .map(([genre]) => genre);

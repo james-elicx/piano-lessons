@@ -101,7 +101,6 @@ describe("uploading", () => {
     const outcomes = new Map<string, UploadOutcome>();
     await uploadFiles(files, {
       audience,
-      draw: async () => COVER,
       signal: new AbortController().signal,
       onOutcome: ({ name }, outcome) => outcomes.set(name, outcome),
     });

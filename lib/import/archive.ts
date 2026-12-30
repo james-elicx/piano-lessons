@@ -7,6 +7,7 @@ const MAX_BYTES = 64 * 1024 * 1024;
 /** Finds the MusicXML inside a .mxl file, or recognises a MuseScore .mscz. */
 export function readArchive(
   bytes: Uint8Array,
+  most = MAX_BYTES,
 ): { kind: "musicxml"; bytes: Uint8Array } | { kind: "editor" } {
   const sizes = new Map<string, number>();
   try {
@@ -23,7 +24,7 @@ export function readArchive(
   if (names.some((name) => /\.mscx$/i.test(name))) return { kind: "editor" };
 
   const extract = (name: string) => {
-    if ((sizes.get(name) ?? 0) > MAX_BYTES)
+    if ((sizes.get(name) ?? 0) > most)
       throw new ImportError(
         "This file is too large to be a piano score.",
         "Export only the piano part as MusicXML, then import that file.",

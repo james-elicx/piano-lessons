@@ -1,5 +1,7 @@
 import { env, waitUntil } from "cloudflare:workers";
 import type { Account } from "@/lib/account/types";
+import { COVER_ART, coloursOf, drawCoverArt } from "@/lib/cover/draw";
+import { openingIn } from "@/lib/cover/opening-in";
 import type { CataloguePiece } from "@/lib/library/catalogue";
 import { joinStarts, type ListStart, startOf } from "@/lib/library/first-view";
 import type { ScoreDetails } from "@/lib/library/score-info";
@@ -10,36 +12,34 @@ interface ScoreRow {
   ownerId: string;
   public: number;
   hash: string;
-  cover: number;
   title: string;
   composer: string;
   info: string;
 }
 
-const COLUMNS = "id, ownerId, public, hash, cover, title, composer, info";
+const COLUMNS = "id, ownerId, public, hash, title, composer, info";
 
 /** The list of what everyone can see. Any other list is called after the user it belongs to. */
 const PUBLIC = "public";
 /** Goes up when pieces look different in a list, or another order comes first, so browsers and caches do not keep the old look. */
-const LIST_FORMAT = 1;
+const LIST_FORMAT = 2;
 
 /** Far above any piano score: the largest of ten thousand is half a megabyte. */
 export const MOST_BYTES = 10 * 1024 * 1024;
-const MOST_COVER = 500_000;
 /** For everyone but the admin, so one account cannot fill the storage. */
 const MOST_SCORES = 500;
 const MOST_STORED = 250 * 1024 * 1024;
 
 const fileKey = (id: string) => `scores/${id}`;
-const coverKey = (id: string) => `covers/${id}`;
+/** Pictures from before covers were drawn from the notes. They go with their score. */
+const oldCoverKey = (id: string) => `covers/${id}`;
 
 /** `info` is JSON already. With thousands of rows, taking it apart to put it together again is slow. */
-const pieceJson = ({ id, title, composer, info, cover, public: shared }: ScoreRow) =>
+const pieceJson = ({ id, title, composer, info, public: shared }: ScoreRow) =>
   `${JSON.stringify({
     id,
     title,
     composer,
-    ...(cover && { cover: true }),
     ...(shared && { public: true }),
   }).slice(0, -1)},${info.slice(1)}`;
 
@@ -96,7 +96,10 @@ async function listStart(list: string): Promise<ListStart> {
   return start.json();
 }
 
-/** The beginning of everything this visitor can see, with all pieces they have opened. */
+/** Far more than a row shows. */
+const MOST_FAVOURITES = 60;
+
+/** The beginning of everything this visitor can see, with their favourites and all they have opened. */
 export async function visibleStart(account: Account | null): Promise<ListStart> {
   if (!account) return listStart(PUBLIC);
   const [everyones, own, opened] = await Promise.all([
@@ -104,7 +107,15 @@ export async function visibleStart(account: Account | null): Promise<ListStart> 
     listStart(account.id),
     env.DB.prepare(
       `select ${COLUMNS} from score
-       where id in (select scoreId from piece where userId = ?1) and (public = 1 or ownerId = ?1)`,
+       where (public = 1 or ownerId = ?1) and id in (
+         select scoreId from piece where userId = ?1
+         union select key from (
+           -- "/api/scores/<id>/file", see favouriteKey in lib/library/browse.ts.
+           select substr(key, 13, length(key) - 17) as key from favourite
+           where userId = ?1 and key like '/api/scores/%/file'
+           order by createdAt desc limit ${MOST_FAVOURITES}
+         )
+       )`,
     )
       .bind(account.id)
       .all<ScoreRow>(),
@@ -147,39 +158,44 @@ async function changeable(id: string, account: Account): Promise<ScoreRow> {
 export const scoreOf = async (id: string, account: Account | null) =>
   pieceOf(await visible(id, account));
 
-/** The bytes never change, so they only come out of R2 when no cache has them. */
-export async function contentOf(
-  kind: "file" | "cover",
-  id: string,
-  account: Account | null,
-  request: Request,
-) {
-  const row = await visible(id, account);
-  if (kind === "cover" && !row.cover) throw notFound();
-  const headers = new Headers({
-    etag: `"${row.hash}"`,
+const contentHeaders = (row: ScoreRow, etag: string) =>
+  new Headers({
+    etag: `"${etag}"`,
     "cache-control": row.public ? "public, max-age=31536000, immutable" : "private, max-age=3600",
     "x-content-type-options": "nosniff",
   });
-  if (request.headers.get("if-none-match") === headers.get("etag"))
-    return new Response(null, { status: 304, headers });
+const isKnown = (request: Request, headers: Headers) =>
+  request.headers.get("if-none-match") === headers.get("etag");
 
-  const { body } = await cached(`${kind}/${id}`, async () => {
-    const object = await env.SCORES.get(kind === "file" ? fileKey(id) : coverKey(id));
+/** The bytes never change, so they only come out of R2 when no cache has them. */
+const fileOf = (id: string) =>
+  cached(`file/${id}`, async () => {
+    const object = await env.SCORES.get(fileKey(id));
     if (!object) throw notFound();
     return new Response(object.body);
   });
-  if (kind === "cover") {
-    headers.set("content-type", "image/svg+xml");
-    // Somebody uploaded this. Opened on its own it must not run anything.
-    headers.set(
-      "content-security-policy",
-      "sandbox; default-src 'none'; style-src 'unsafe-inline'; font-src data:",
-    );
-  } else {
-    headers.set("content-type", "application/octet-stream");
-    headers.set("content-disposition", "attachment");
-  }
+
+export async function contentOf(id: string, account: Account | null, request: Request) {
+  const row = await visible(id, account);
+  const headers = contentHeaders(row, row.hash);
+  if (isKnown(request, headers)) return new Response(null, { status: 304, headers });
+  const { body } = await fileOf(id);
+  headers.set("content-type", "application/octet-stream");
+  headers.set("content-disposition", "attachment");
+  return new Response(body, { headers });
+}
+
+/** Drawn from the first notes when somebody first looks, and then kept like the file. */
+export async function coverOf(id: string, account: Account | null, request: Request) {
+  const row = await visible(id, account);
+  const look = `${COVER_ART}-${coloursOf(row.composer)}`;
+  const headers = contentHeaders(row, `${look}-${row.hash}`);
+  if (isKnown(request, headers)) return new Response(null, { status: 304, headers });
+  const { body } = await cached(`cover/${look}/${id}`, async () => {
+    const bytes = new Uint8Array(await (await fileOf(id)).arrayBuffer());
+    return new Response(drawCoverArt(await openingIn(bytes), row.composer));
+  });
+  headers.set("content-type", "image/svg+xml");
   return new Response(body, { headers });
 }
 
@@ -188,13 +204,12 @@ const hex = (bytes: ArrayBuffer | Uint8Array) =>
 
 export interface Upload extends ScoreDetails {
   file: ArrayBuffer;
-  cover: string | null;
   public: boolean;
 }
 
 /** The same file twice is one score. */
 export async function addScore(
-  { file, cover, title, composer, info, ...upload }: Upload,
+  { file, title, composer, info, ...upload }: Upload,
   account: Account,
 ): Promise<{ piece: CataloguePiece; existing: boolean }> {
   if (upload.public && !account.admin)
@@ -202,8 +217,6 @@ export async function addScore(
   if (file.byteLength > MOST_BYTES) throw new Refusal(413, "This file is too large.");
   if (!looksLikeMusic(new Uint8Array(file)))
     throw new Refusal(415, "This is not a MusicXML or MIDI file.");
-  if (cover !== null && (cover.length > MOST_COVER || !cover.startsWith("<svg")))
-    throw new Refusal(400, "The picture of this score could not be read.");
 
   const hash = hex(await crypto.subtle.digest("SHA-256", file));
   const same = () =>
@@ -215,24 +228,20 @@ export async function addScore(
   if (!account.admin) await mustHaveRoom(account, file.byteLength);
 
   const id = hex(crypto.getRandomValues(new Uint8Array(10)));
-  await Promise.all([
-    env.SCORES.put(fileKey(id), file),
-    cover !== null && env.SCORES.put(coverKey(id), cover),
-  ]);
+  await env.SCORES.put(fileKey(id), file);
   const now = Date.now();
   try {
     await env.DB.batch([
       env.DB.prepare(
         `insert into score
-           (id, ownerId, public, hash, size, cover, title, composer, info, createdAt, updatedAt)
-         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           (id, ownerId, public, hash, size, title, composer, info, createdAt, updatedAt)
+         values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(
         id,
         account.id,
         Number(upload.public),
         hash,
         file.byteLength,
-        Number(cover !== null),
         title,
         composer,
         JSON.stringify(info),
@@ -242,7 +251,7 @@ export async function addScore(
       changedList(upload.public ? PUBLIC : account.id),
     ]);
   } catch (error) {
-    await env.SCORES.delete([fileKey(id), coverKey(id)]);
+    await env.SCORES.delete(fileKey(id));
     // Sent twice at the same time: the other one was first.
     const first = await same();
     if (first) return { piece: pieceOf(first), existing: true };
@@ -314,5 +323,5 @@ export async function deleteScore(id: string, account: Account) {
     changedList(PUBLIC),
     changedList(row.ownerId),
   ]);
-  await env.SCORES.delete([fileKey(id), coverKey(id)]);
+  await env.SCORES.delete([fileKey(id), oldCoverKey(id)]);
 }

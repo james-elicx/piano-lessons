@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { drawCover } from "@/components/sheet/draw-cover";
 import { scoreChanges } from "@/lib/library/changes";
 import { type Audience, uploadFiles, type UploadOutcome } from "@/lib/library/upload";
 
@@ -81,7 +80,7 @@ export function useUploads() {
     queue.current = queue.current.then(async () => {
       // Reading a score keeps the page busy, so let the first row appear.
       await new Promise((resolve) => setTimeout(resolve, 20));
-      await uploadFiles(files, { audience, draw: drawCover, signal, onOutcome });
+      await uploadFiles(files, { audience, signal, onOutcome });
       waiting.current--;
       if (!waiting.current) setUploads((now) => ({ ...now, running: false }));
       scoreChanges.report();

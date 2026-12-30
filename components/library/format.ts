@@ -6,15 +6,20 @@ export function clock(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-/** "Canon in D (easy arrangement)" is a name and a remark. */
-export function splitTitle(title: string): [name: string, remark: string | null] {
-  const parts = /^(.*\S)\s*\(([^()]+)\)$/.exec(title);
-  return parts ? [parts[1], parts[2]] : [title, null];
-}
+/** What says how it was arranged. The level and the duration on the card say more. */
+const REMARKS =
+  /\s*[([](?:very |super )?(?:easy|simple|simplified|opening|introduction|first part|full)(?: (?:arrangement|piano|version|piano version))*[)\]]|\s+-\s+(?:simple|easy) arrangement|\s+(?:for )?(?:easy |solo )?piano(?: solo| version)?$|\s+-\s+BreezePiano$/gi;
+
+/** A title short enough for a card. The whole one is in its tooltip. */
+export const shortTitle = (title: string) =>
+  title.replace(REMARKS, "").replace(/''/g, '"').trim() || title;
 
 /** "Ludwig van Beethoven" becomes "L. van Beethoven". Anything but a plain long name stays as it is. */
 export function shortName(name: string): string {
   const words = name.trim().split(/\s+/);
+  // "Johann Strauss Sr." is not a Mr. Sr.
+  if (/^[JS]r\.?$/.test(words.at(-1)!))
+    return `${shortName(words.slice(0, -1).join(" "))} ${words.at(-1)}`;
   if (name.length <= 16 || words.length > 4 || !words.every((word) => /^[\p{L}.'’-]+$/u.test(word)))
     return name;
   return words

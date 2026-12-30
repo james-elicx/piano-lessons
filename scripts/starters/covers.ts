@@ -6,21 +6,17 @@ const { load, close } = await openApp();
 const { STARTERS } = await load<typeof import("../../lib/library/starters.ts")>(
   "/lib/library/starters.ts",
 );
-const { importMusicXml } =
-  await load<typeof import("../../lib/import/musicxml.ts")>("/lib/import/musicxml.ts");
-const { loadEngraver } = await load<typeof import("../../components/sheet/load-engraver.ts")>(
-  "/components/sheet/load-engraver.ts",
-);
-const { coverRequest, coverSvg } = await load<typeof import("../../components/sheet/cover.ts")>(
-  "/components/sheet/cover.ts",
-);
+const { openingOf } =
+  await load<typeof import("../../lib/cover/opening.ts")>("/lib/cover/opening.ts");
+const { drawCoverArt } = await load<typeof import("../../lib/cover/draw.ts")>("/lib/cover/draw.ts");
 
 const root = new URL("../../public/", import.meta.url);
 mkdirSync(new URL("starters/covers/", root), { recursive: true });
-const engraver = await loadEngraver();
-for (const { id, file } of STARTERS) {
-  const { musicxml } = importMusicXml(readFileSync(new URL(`.${file}`, root), "utf8"), file);
-  const svg = coverSvg(engraver.engrave(coverRequest(musicxml)));
-  writeFileSync(new URL(`starters/covers/${id}.svg`, root), svg);
+for (const { id, file, composer } of STARTERS) {
+  const musicxml = readFileSync(new URL(`.${file}`, root), "utf8");
+  writeFileSync(
+    new URL(`starters/covers/${id}.svg`, root),
+    drawCoverArt(openingOf(musicxml), composer),
+  );
 }
 await close();

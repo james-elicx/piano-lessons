@@ -4,8 +4,7 @@ Import sheet music → a `Score` → a generated lesson → practise it on a MID
 waiting for the right keys, measuring timing, and showing where the hands go.
 
 Lessons run in the browser. A Cloudflare Worker keeps accounts, scores and progress: D1 has the
-index and everything about a user, R2 has the score files and their pictures. A guest needs no
-account: their pieces and progress stay in IndexedDB, and they can open every public score.
+index and everything about a user, R2 has the score files. A guest needs no account: their pieces and progress stay in IndexedDB, and they can open every public score.
 
 ## Decisions
 
@@ -26,8 +25,9 @@ account: their pieces and progress stay in IndexedDB, and they can open every pu
 7. **The catalogue is what is public in D1.** `scripts/catalogue/` picks piano scores from PDMX, adds
    what `scripts/pdf-scores/` read from two sites for beginners, and takes
    each through the app's own importer and engraver, so everything offered opens. The result is in
-   `catalogue/`, not in git and not in the build. `pack.ts` puts what is known about a score and its
-   picture inside its `.mxl` (`lib/library/packed.ts`), so uploading the file is all it takes.
+   `catalogue/`, not in git and not in the build. `pack.ts` puts what is known about a score inside its
+   `.mxl` (`lib/library/packed.ts`), so uploading the file is all it takes. It also puts a picture of
+   the first line there, which the app no longer uses (decision 14).
    Every piece has a `source`. Three marks say what to look into before publishing: `conflict` (PDMX
    found two licences), `check` (the composer is modern, unknown or only "Traditional", so a CC0 label
    from an uploader proves nothing) and the licence `manual-check` (a site with terms of its own). A
@@ -62,13 +62,26 @@ account: their pieces and progress stay in IndexedDB, and they can open every pu
     Progress is merged step by step in SQL, so two devices do not undo each other.
 
 13. **The home page arrives finished.** The server puts the beginning of the list into the page, with
-    the count and genres of all of it, and for someone signed in also their pieces, favourites and
-    notes (`lib/server/home.ts`). It takes the same order from `browse.ts` as the browser, so nothing
+    the numbers of all of it (`Counts`), and for someone signed in also their pieces, favourites and
+    notes (`lib/server/home.ts`). It works out the same rows with `rows.ts` as the browser, so nothing
     moves when the whole list arrives a moment later. The beginning is kept in the data centre's
     cache per version of a list, because finding it means reading all of it. What the server cannot
     know is what a guest did here and a search from before a reload. Whoever has either sees the
     list once it is right: `HOLD` in `lib/library/first-view.ts` hides it before the first paint, and
     `useShowWhen` shows it again. Coming back from a lesson, a learner's own pieces are read again.
+
+14. **A cover is drawn from the notes.** `lib/cover/` reads the first notes of a score and draws them
+    as one of six patterns, in the colours of the composer, on a dark ground when it is in minor.
+    There is no DOM and no engraver in it, so the Worker does it from the stored file, when the cover
+    is first asked for, and the data centre's cache keeps it. Nothing is made at upload. After a
+    change to the drawing, raise `COVER_ART`, which is in the address of every cover, and run
+    `node scripts/starters/covers.ts` for the starters. A guest's own music is drawn in the browser.
+
+15. **The home page is for looking around.** Favourites come first, the latest first, then rows by
+    theme (`lib/library/rows.ts`). A piece is only in the first row it fits, and a tune only once in a
+    row, whoever arranged it. Rows are put in order by popularity and level, never by what was opened,
+    so they stay the same. A search or a filter puts one list in their place, and Back brings the rows
+    again. What kind of music a piece is comes from its title (`kinds.ts`), as few pieces have a genre.
 
 ## Modules and their public API
 
@@ -81,9 +94,11 @@ account: their pieces and progress stay in IndexedDB, and they can open every pu
 | Catalogue       | `lib/library/catalogue.ts`                                          | `loadCatalogue(signedIn): Promise<CataloguePiece[]>`: public scores, and the user's own                                                                                                                                                                                                                                            |
 | Server          | `lib/server/`, `app/api/`                                           | `route` and `signedIn` wrap every handler. `scores.ts`: files, lists, rights. `library.ts`: progress, favourites, preferences. `auth.ts`: better-auth                                                                                                                                                                              |
 | Account         | `lib/account/`, `components/account/`                               | `currentAccount()` for code outside React, from `<html data-account>`; `pageAccount()` on the server                                                                                                                                                                                                                               |
-| Upload          | `lib/library/upload.ts`                                             | `uploadFiles(files, { audience, draw, signal, onOutcome })`: one file or thousands, skips what is there already                                                                                                                                                                                                                    |
+| Upload          | `lib/library/upload.ts`                                             | `uploadFiles(files, { audience, signal, onOutcome })`: one file or thousands, skips what is there already                                                                                                                                                                                                                          |
 | Browsing        | `lib/library/browse.ts`                                             | `browseItems(entries, starters, catalogue, favourites)`, `browse(items, filters)`: search, filters and order. `favouriteKey(item)` is what a favourite is stored under: the address of the file for starters and catalogue pieces, so opening one keeps it                                                                         |
 | First view      | `lib/library/first-view.ts`                                         | `startOf(catalogue): ListStart`, `joinStarts(starts, opened)`, `HOLD`, `rememberGuest(here)`                                                                                                                                                                                                                                       |
+| Rows            | `lib/library/rows.ts`, `row-tests.ts`, `kinds.ts`, `tunes.ts`       | `ownRows(items, favourites)`, `themeRows(items, counts)`, `countItems(items)`, `addCounts(counts)`. `ROW_TESTS` says what belongs in a row, `kindsOf(title)` what kind of music it is, `tuneOf(title)` which well-known tune                                                                                                       |
+| Covers          | `lib/cover/`                                                        | `openingIn(bytes)` or `openingOf(musicxml)`: the first notes. `drawCoverArt(opening, composer)`: the SVG                                                                                                                                                                                                                           |
 | Preview         | `components/library/preview-dialog.tsx`, `lib/library/read-item.ts` | `readItem(item)` gives the music without adding it to the library; the player is a `PracticeSession` in `listen` mode                                                                                                                                                                                                              |
 | Fingering       | `lib/fingering/index.ts`                                            | `assignFingering(score: Score): Score`, `handPositions(score: Score): HandPosition[]`, `positionAt(...)`                                                                                                                                                                                                                           |
 | Practice        | `lib/practice/engine.ts`                                            | `class PracticeEngine`                                                                                                                                                                                                                                                                                                             |

@@ -1,6 +1,6 @@
 import tonejs from "@tonejs/midi";
 import { odeToJoy } from "../lib/dev/fixture";
-import { addMusic, expect, openHome, signIn, test } from "./piano";
+import { addMusic, expect, openHome, signIn, test, listOf } from "./piano";
 
 test.beforeEach(({ page }) => signIn(page).then(() => {}));
 
@@ -39,7 +39,7 @@ for (const [kind, name, bytes] of [
 
 test("music is added in a window of its own", async ({ page }) => {
   await openHome(page);
-  await expect(page.getByRole("region", { name: "Choose a piece" })).toBeVisible();
+  await expect(listOf(page)).toBeVisible();
   await page.getByRole("button", { name: "Add sheet music" }).click();
   const dialog = page.getByRole("dialog", { name: "Add sheet music" });
   await page.screenshot({ path: "test-results/add-music.png" });
@@ -65,7 +65,7 @@ test("music is added in a window of its own", async ({ page }) => {
 
 test("a file dropped on the page opens that window", async ({ page }) => {
   await openHome(page);
-  await expect(page.getByRole("region", { name: "Choose a piece" })).toBeVisible();
+  await expect(listOf(page)).toBeVisible();
   const files = await page.evaluateHandle(
     (bytes) => {
       const data = new DataTransfer();

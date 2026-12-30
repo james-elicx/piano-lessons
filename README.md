@@ -62,7 +62,7 @@ Then `node scripts/catalogue/build.ts <folder> <sites>` writes `catalogue/built/
 ### Put them in the app
 
 `node scripts/catalogue/pack.ts` writes `catalogue/upload/`, one file per piece with its title,
-difficulty, source, licence and picture inside. Sign in as the admin, drop a folder on the page, and choose
+difficulty, source and licence inside. Sign in as the admin, drop a folder on the page, and choose
 who can see the scores. Uploading the same folder again only sends what is missing. With `vp dev` the
 admin is whoever makes the account `admin@example.test`.
 

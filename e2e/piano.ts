@@ -140,6 +140,19 @@ export async function openHome(page: Page, load: () => Promise<unknown> = () => 
   await Promise.all([page.waitForResponse(PUBLIC_SCORES), load()]);
 }
 
+/** The part of the home page with everything there is, or with what was found. */
+export const listOf = (page: Page) => page.locator("#pieces");
+export const search = (page: Page) => page.getByRole("searchbox");
+/** One of the choices in the menu beside the search. */
+export async function filterBy(page: Page, name: string, option: string) {
+  await page.getByRole("button", { name: "More filters" }).click();
+  await page
+    .getByRole("dialog", { name: "More filters" })
+    .getByRole("combobox", { name })
+    .selectOption(option);
+  await page.keyboard.press("Escape");
+}
+
 export async function connectPiano(page: Page) {
   await page.getByRole("button", { name: "Connect piano" }).click();
   await expect(page.getByRole("button", { name: /Test Piano/ })).toBeVisible();

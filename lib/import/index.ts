@@ -1,5 +1,6 @@
 import { type ImportedPiece, ImportError } from "@/lib/score/types";
 import { readArchive } from "./archive";
+import { decodeText, midiStart, startsWith, toArrayBuffer } from "./content";
 import { importMusicXml } from "./musicxml";
 
 const EXPORT_HINT =
@@ -99,25 +100,6 @@ async function importMidi(name: string, bytes: Uint8Array): Promise<ImportedPiec
   };
 }
 
-const toArrayBuffer = (bytes: Uint8Array): ArrayBuffer => {
-  const buffer = new ArrayBuffer(bytes.length);
-  new Uint8Array(buffer).set(bytes);
-  return buffer;
-};
-
-function startsWith(bytes: Uint8Array, text: string, at = 0): boolean {
-  return Array.from(text).every((char, i) => bytes[at + i] === char.charCodeAt(0));
-}
-
-/** Where the MIDI data starts, also inside the RIFF wrapper of older Windows files. */
-function midiStart(bytes: Uint8Array): number | null {
-  if (startsWith(bytes, "MThd")) return 0;
-  if (startsWith(bytes, "RIFF") && startsWith(bytes, "RMID", 8))
-    for (let i = 12; i < Math.min(bytes.length, 4096); i++)
-      if (startsWith(bytes, "MThd", i)) return i;
-  return null;
-}
-
 function isPicture(bytes: Uint8Array): boolean {
   if (
     ["\u0089PNG", "\u00ff\u00d8\u00ff", "GIF8", "II*\0", "MM\0*"].some((m) => startsWith(bytes, m))
@@ -129,22 +111,4 @@ function isPicture(bytes: Uint8Array): boolean {
   for (let i = 0; i < Math.min(bytes.length, 1024); i++)
     if (startsWith(bytes, "%PDF-", i)) return true;
   return false;
-}
-
-/** Decodes by byte order mark, then by the encoding the XML declares, then as UTF-8. */
-function decodeText(bytes: Uint8Array): string {
-  const [a, b] = bytes;
-  let encoding = "utf-8";
-  if ((a === 0xff && b === 0xfe) || (a === 0x3c && b === 0)) encoding = "utf-16le";
-  else if ((a === 0xfe && b === 0xff) || (a === 0 && b === 0x3c)) encoding = "utf-16be";
-  else {
-    const head = String.fromCharCode(...bytes.subarray(0, 200));
-    const declared = head.match(/^\W*<\?xml[^>]*encoding=["']([\w-]+)["']/)?.[1];
-    if (declared && !/^utf-?16/i.test(declared)) encoding = declared;
-  }
-  try {
-    return new TextDecoder(encoding).decode(bytes);
-  } catch {
-    return new TextDecoder().decode(bytes);
-  }
 }

@@ -62,7 +62,7 @@
   }
 
   /* See lib/library/first-view.ts. */
-  [data-held] #library {
+  [data-held] :is(#library, #browse) {
     visibility: hidden;
   }
 

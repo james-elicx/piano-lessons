@@ -1,11 +1,21 @@
-import { addMusic, expect, melody, openHome, openStarter, perform, signIn, test } from "./piano";
+import {
+  addMusic,
+  expect,
+  listOf,
+  melody,
+  openHome,
+  openStarter,
+  perform,
+  signIn,
+  test,
+} from "./piano";
 
 const KEYS = [64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62];
 const BEATS = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, 0.5, 2];
 
-test("a practised piece moves from the shelf to the pieces in progress", async ({ page }) => {
+test("a practised piece is first among what to carry on with", async ({ page }) => {
   await openHome(page);
-  const shelf = page.getByRole("region", { name: "Choose a piece" });
+  const shelf = listOf(page);
   const inProgress = page.getByRole("region", { name: "In progress" });
   await expect(shelf.getByRole("button", { name: "Ode to Joy", exact: true })).toBeVisible();
   await expect(inProgress).toHaveCount(0);
@@ -17,9 +27,10 @@ test("a practised piece moves from the shelf to the pieces in progress", async (
   await page.getByRole("link", { name: "Your pieces" }).click();
 
   await expect(inProgress.getByRole("link", { name: "Ode to Joy" })).toBeVisible();
-  await expect(shelf.getByText("Ode to Joy")).toHaveCount(0);
+  // Where it always was too, with how far it is.
+  await expect(shelf.getByRole("listitem").filter({ hasText: "Ode to Joy" })).toContainText("%");
+  await expect(shelf.getByRole("listitem")).toHaveCount(8);
   const pictures = page.locator("section img");
-  await expect(pictures).toHaveCount(8);
   const blank = () =>
     pictures.evaluateAll(
       (all: HTMLImageElement[]) => all.filter((img) => !img.naturalWidth).length,
@@ -43,10 +54,7 @@ test("imported music gets a cover of its own and fits a phone", async ({ page })
   await addMusic(page, { name: "four.musicxml", mimeType: "text/xml", buffer: Buffer.from(xml) });
   await page.screenshot({ path: "test-results/add-music-phone.png" });
   await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
-  const card = page
-    .getByRole("region", { name: "Choose a piece" })
-    .getByRole("listitem")
-    .filter({ hasText: "Four notes" });
+  const card = listOf(page).getByRole("listitem").filter({ hasText: "Four notes" });
   await expect(card.locator("img")).toBeVisible();
   const drawn = () => card.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth);
   await expect.poll(drawn).toBeGreaterThan(0);

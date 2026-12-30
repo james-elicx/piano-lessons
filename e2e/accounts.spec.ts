@@ -8,14 +8,14 @@ import {
   addMusic,
   ADMIN,
   expect,
+  listOf,
   openHome,
   openStarter,
   PUBLIC_SCORES,
+  search,
   signIn,
   test,
 } from "./piano";
-
-const shelfOf = (page: Page) => page.getByRole("region", { name: "Choose a piece" });
 
 /** A title nobody else has: what tests upload stays there for the next run. */
 const unique = (name: string) => `${name} ${randomUUID().slice(0, 8)}`;
@@ -76,12 +76,12 @@ async function visitor(browser: Browser, email?: string) {
 
 async function finds(page: Page, title: string, count: number) {
   await openHome(page, () => page.reload());
-  await shelfOf(page).getByRole("searchbox").fill(title);
+  await search(page).fill(title);
   // Not "Looking…": all of the list has been looked through.
-  await expect(shelfOf(page).getByRole("status")).toHaveText(
+  await expect(listOf(page).getByRole("status")).toHaveText(
     count === 1 ? "1 piece" : `${count} pieces`,
   );
-  await expect(shelfOf(page).getByRole("listitem")).toHaveCount(count);
+  await expect(listOf(page).getByRole("listitem")).toHaveCount(count);
 }
 
 test("a guest makes an account to add music, and only they can see it", async ({
@@ -107,7 +107,8 @@ test("a guest makes an account to add music, and only they can see it", async ({
   await expect(page.getByRole("dialog")).toContainText(title);
   await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
   await finds(page, title, 1);
-  await expect(shelfOf(page).getByRole("listitem")).toContainText("Added by you");
+  await search(page).fill("");
+  await expect(page.getByRole("region", { name: "Added by you" })).toContainText(title);
 
   await finds(await visitor(browser), title, 0);
   await finds(await visitor(browser, `${randomUUID()}@example.test`), title, 0);
@@ -138,7 +139,7 @@ test("progress, favourites and settings follow the account", async ({ page, brow
   await openHome(page);
   const started = page.getByRole("region", { name: "In progress" });
   await expect(started.getByRole("link", { name: "Ode to Joy" })).toBeVisible();
-  const card = shelfOf(page).getByRole("listitem").filter({ hasText: "Canon in D" });
+  const card = listOf(page).getByRole("listitem").filter({ hasText: "Canon in D" });
   await card.hover();
   await card.getByRole("button", { name: "Add to favourites" }).click();
   await expect(card.getByRole("button", { name: "Remove from favourites" })).toBeVisible();
@@ -147,14 +148,18 @@ test("progress, favourites and settings follow the account", async ({ page, brow
   await expect(
     other.getByRole("region", { name: "In progress" }).getByRole("link", { name: "Ode to Joy" }),
   ).toBeVisible();
-  await shelfOf(other).getByRole("button", { name: "Favourites", exact: true }).click();
-  await expect(shelfOf(other).getByRole("listitem")).toHaveCount(1);
-  await expect(shelfOf(other).getByRole("listitem")).toContainText("Canon in D");
+  const favourites = other.getByRole("region", { name: "Favourites" });
+  await expect(favourites.getByRole("listitem")).toHaveCount(1);
+  await expect(favourites).toContainText("Canon in D");
+  // Before every other row.
+  await expect(other.locator("main section:has(h2[id^=row-])").first()).toContainText("Favourites");
 
   const mine = other.getByRole("region", { name: "In progress" });
-  await shelfOf(other).getByRole("button", { name: "Favourites", exact: true }).click();
-  await mine.getByRole("listitem").hover();
-  await mine.getByRole("button", { name: /More actions/ }).click();
+  await listOf(other)
+    .getByRole("listitem")
+    .filter({ hasText: "Ode to Joy" })
+    .getByRole("button", { name: /More actions/ })
+    .click();
   await other.getByRole("menuitem", { name: "Clear progress" }).click();
   await expect(mine).toHaveCount(0);
   await other.getByRole("button", { name: "Undo" }).click();
@@ -195,14 +200,12 @@ test("an admin decides what everyone can see", async ({ page, browser }) => {
 
   const guest = await visitor(browser);
   await finds(guest, open, 1);
-  await expect(shelfOf(guest).getByRole("listitem")).toContainText("MuseScore");
   await finds(guest, doubtful, 0);
 
   // By hand, both ways.
   const act = async (title: string, action: string) => {
     await finds(page, title, 1);
-    await shelfOf(page).getByRole("listitem").hover();
-    await shelfOf(page)
+    await listOf(page)
       .getByRole("button", { name: /More actions/ })
       .click();
     await page.getByRole("menuitem", { name: action, exact: true }).click();
@@ -215,7 +218,7 @@ test("an admin decides what everyone can see", async ({ page, browser }) => {
   await finds(guest, doubtful, 1);
 
   // A guest can learn it, with progress in their own browser.
-  await shelfOf(guest).getByRole("button", { name: doubtful, exact: true }).click();
+  await listOf(guest).getByRole("button", { name: doubtful, exact: true }).click();
   await guest.waitForURL(/\/practice\//);
   await expect(guest.locator("svg g.note").first()).toBeVisible();
 
@@ -237,7 +240,8 @@ test("many files are counted, and not sent twice", async ({ page }) => {
   await expect(dialog.getByText("30 added")).toBeVisible();
   await page.screenshot({ path: "test-results/many-files.png" });
   await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(shelfOf(page).getByText("38 pieces")).toBeVisible();
+  await expect(listOf(page).getByText("38 pieces")).toBeVisible();
+  await expect(page.getByRole("button", { name: "See all 32 in Good first pieces" })).toBeVisible();
 
   await page.getByRole("button", { name: "Add sheet music" }).click();
   await dialog.locator("input[type=file]").setInputFiles(files);

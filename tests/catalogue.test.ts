@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   browse,
   browseItems,
-  commonGenres,
-  countGenres,
   favouriteKey,
   type Filters,
   isFiltered,
@@ -295,9 +293,20 @@ describe("filters", () => {
     expect(isFiltered({ ...NO_FILTERS, level: 1 })).toBe(true);
   });
 
-  it("offers only genres with enough pieces", () => {
-    const many = Array.from({ length: 12 }, (_, i) => piece(`${i}`, { genres: ["jazz"] }));
-    expect(commonGenres(countGenres([...many, ...CATALOGUE]))).toEqual(["jazz"]);
+  it("finds a kind of music by its title, a composer, and what a row of the page has", () => {
+    const items = browseItems(
+      [],
+      [],
+      [
+        piece("1", { title: "Moonlight Sonata", composer: "Ludwig van Beethoven", seconds: 300 }),
+        piece("2", { title: "Sonatina", composer: "Muzio Clementi", seconds: 59 }),
+        piece("3", { title: "Waltz", composer: "Ludwig van Beethoven", seconds: 60 }),
+      ],
+    );
+    expect(titles({ kind: "sonatas" }, items)).toEqual(["Moonlight Sonata", "Sonatina"]);
+    expect(titles({ kind: "night" }, items)).toEqual(["Moonlight Sonata"]);
+    expect(titles({ composer: "Ludwig van Beethoven", kind: "dances" }, items)).toEqual(["Waltz"]);
+    expect(titles({ row: "short" }, items)).toEqual(["Sonatina"]);
   });
 });
 

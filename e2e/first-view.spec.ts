@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { strToU8, zipSync } from "fflate";
 import { odeToJoy } from "../lib/dev/fixture";
 import { packScore } from "../lib/library/packed";
-import { ADMIN, expect, openHome, openStarter, PUBLIC_SCORES, signIn, test } from "./piano";
+import { ADMIN, expect, openHome, openStarter, PUBLIC_SCORES, search, signIn, test } from "./piano";
 
 /** What the page looks like in each frame from the very first one. */
 declare global {
@@ -80,6 +80,7 @@ test("public pieces are in the page itself, for guests and for people signed in"
     if (email) await signIn(visitor, email);
     await visitor.goto("/");
     const card = visitor.getByRole("listitem").filter({ hasText: title });
+    await expect(card).toHaveCount(1);
     await expect(card).toBeVisible();
     await expect(card).toContainText("2:04 · Ann");
     await context.close();
@@ -105,7 +106,7 @@ test("a guest who was here before never sees the list without their own pieces",
   expect(shown.filter((frame) => !frame.inProgress)).toEqual([]);
 
   // Nor without their search after a reload.
-  await page.getByRole("searchbox").fill("canon");
+  await search(page).fill("canon");
   await expect(page.getByRole("status").filter({ hasText: /^1 piece$/ })).toBeVisible();
   await openHome(page, () => page.reload());
   await expect(page.getByRole("status").filter({ hasText: /^1 piece$/ })).toBeVisible();
@@ -117,5 +118,19 @@ test("the list stays when the rest of it cannot be loaded", async ({ page }) => 
   await page.route(PUBLIC_SCORES, (route) => route.fulfill({ status: 500, body: "" }));
   await openHome(page);
   await expect(page.getByText("The catalogue could not be loaded.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Ode to Joy", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Canon in D", exact: true }).first()).toBeVisible();
+});
+
+test("what is typed before the page has started is searched for", async ({ page }) => {
+  let start = () => {};
+  const started = new Promise<void>((resolve) => (start = resolve));
+  await page.route(/\.(tsx?|m?js)(\?|$)|@id|@vite/, async (route) => {
+    await started;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  await search(page).fill("canon");
+  start();
+  await expect(page.locator("#pieces")).toContainText("1 piece");
+  await expect(search(page)).toHaveValue("canon");
 });

@@ -1,3 +1,4 @@
+import { COVER_ART, coloursOf } from "@/lib/cover/draw";
 import type { Level } from "@/lib/lesson/level";
 
 /** Where scores come from, other than from the person who uploaded them. */
@@ -15,8 +16,6 @@ interface Piece {
   origin?: string;
   /** Everyone can see it. Without this it is one of the learner's own uploads. */
   public?: true;
-  /** There is a picture of the first line. */
-  cover?: true;
   title: string;
   /** "" when nobody is named. */
   composer: string;
@@ -76,7 +75,9 @@ export interface UploadedPiece extends Piece {
 export type CataloguePiece = MuseScorePiece | WebPiece | UploadedPiece;
 
 export const scoreFile = (id: string) => `/api/scores/${id}/file`;
-export const scoreCover = (id: string) => `/api/scores/${id}/cover`;
+/** Has everything in it that decides how the picture looks, so it can be kept for good. */
+export const scoreCover = (id: string, composer: string) =>
+  `/api/scores/${id}/cover?v=${COVER_ART}-${coloursOf(composer)}`;
 /** The other way round. */
 export const scoreIdOf = (file: string) =>
   /^\/api\/scores\/([\w-]+)\/file$/.exec(file)?.[1] ?? null;
