@@ -71,6 +71,7 @@ test("public pieces are in the page itself, for guests and for people signed in"
     .setInputFiles([
       { name: `${title}.mxl`, mimeType: "application/octet-stream", buffer: Buffer.from(file) },
     ]);
+  await dialog.getByRole("combobox").selectOption("open");
   await dialog.getByRole("button", { name: "Upload" }).click();
   await expect(dialog.getByRole("listitem").filter({ hasText: title })).toContainText("everyone");
 

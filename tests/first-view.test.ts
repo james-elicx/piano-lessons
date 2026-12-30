@@ -91,6 +91,7 @@ describe("what comes with the home page", () => {
     expect(start.pieces.length).toBeLessThan(400);
     expect(new Set(start.pieces.map(({ id }) => id)).size).toBe(start.pieces.length);
     expect(start.counts.total).toBe(1130);
+    expect(start.counts.own).toBe(30);
   });
 });
 

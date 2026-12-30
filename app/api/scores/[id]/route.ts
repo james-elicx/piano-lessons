@@ -8,6 +8,8 @@ export const GET = route(async ({ id, account }) =>
 const name = (value: unknown) =>
   typeof value === "string" ? value.trim().slice(0, 300) : undefined;
 
+const DETAILS = ["arranger", "level", "genres", "page"];
+
 export const PATCH = signedIn(async ({ request, id, account }) => {
   const change = await jsonOf(request);
   await changeScore(
@@ -16,6 +18,7 @@ export const PATCH = signedIn(async ({ request, id, account }) => {
       title: name(change.title),
       composer: name(change.composer),
       public: typeof change.public === "boolean" ? change.public : undefined,
+      info: Object.fromEntries(Object.entries(change).filter(([name]) => DETAILS.includes(name))),
     },
     account,
   );

@@ -4,7 +4,7 @@ import { COVER_ART, coloursOf, drawCoverArt } from "@/lib/cover/draw";
 import { openingIn } from "@/lib/cover/opening-in";
 import type { CataloguePiece } from "@/lib/library/catalogue";
 import { joinStarts, type ListStart, startOf } from "@/lib/library/first-view";
-import type { ScoreDetails } from "@/lib/library/score-info";
+import { readDetails, type ScoreDetails } from "@/lib/library/score-info";
 import { notFound, Refusal } from "./api";
 
 interface ScoreRow {
@@ -23,8 +23,11 @@ const COLUMNS = "id, ownerId, public, hash, revision, title, composer, info";
 
 /** The list of what everyone can see. Any other list is called after the user it belongs to. */
 const PUBLIC = "public";
-/** Goes up when pieces look different in a list, or another order comes first, so browsers and caches do not keep the old look. */
-const LIST_FORMAT = 2;
+/**
+ * Goes up when pieces look different in a list, another order comes first or something else is counted,
+ * so browsers and caches do not keep the old look.
+ */
+const LIST_FORMAT = 3;
 
 /** Far above any piano score: the largest of ten thousand is half a megabyte. */
 export const MOST_BYTES = 10 * 1024 * 1024;
@@ -375,21 +378,39 @@ export async function knownScores(hashes: string[], { id }: Account) {
   return results.map((row) => ({ ...row, public: Boolean(row.public) }));
 }
 
-export async function changeScore(
-  id: string,
-  change: { title?: string; composer?: string; public?: boolean },
-  account: Account,
-) {
+export interface Change {
+  title?: string;
+  composer?: string;
+  public?: boolean;
+  /** Not looked at yet: `readDetails` does that. */
+  info: Record<string, unknown>;
+}
+
+/** What somebody's own file says about itself is theirs to fill in. What a site says stays as it is. */
+function changedInfo(row: ScoreRow, change: Change["info"]): string {
+  if (!Object.keys(change).length) return row.info;
+  const before = JSON.parse(row.info) as ScoreDetails["info"];
+  if (before.source !== "upload")
+    throw new Refusal(400, "Only the title and the composer of this score can be changed.");
+  const read = readDetails({ ...row, info: { ...before, ...change } });
+  if (!read) throw new Refusal(400, "These details could not be read.");
+  if (change.page && !("page" in read.info))
+    throw new Refusal(400, "The link is not an address of a web page.");
+  return JSON.stringify(read.info);
+}
+
+export async function changeScore(id: string, change: Change, account: Account) {
   const row = await changeable(id, account);
   if (change.public !== undefined && !account.admin)
     throw new Refusal(403, "Only an admin can make a score public or private.");
   await env.DB.batch([
     env.DB.prepare(
-      "update score set title = ?, composer = ?, public = ?, updatedAt = ? where id = ?",
+      "update score set title = ?, composer = ?, public = ?, info = ?, updatedAt = ? where id = ?",
     ).bind(
       change.title || row.title,
       change.composer ?? row.composer,
       Number(change.public ?? row.public),
+      changedInfo(row, change.info),
       Date.now(),
       id,
     ),

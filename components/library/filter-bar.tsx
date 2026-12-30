@@ -84,7 +84,9 @@ export function FilterBar({
       />
     );
   };
-  const inMenu = [filters.genre, filters.source, filters.rights].filter(Boolean).length;
+  // What somebody added themselves is a choice at the side.
+  const source = filters.source !== "own" && filters.source;
+  const inMenu = [filters.genre, source, filters.rights].filter(Boolean).length;
   const sort = (className: string) => (
     <Select
       label="Sort by"

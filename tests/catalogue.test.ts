@@ -6,15 +6,18 @@ import {
   type Filters,
   isFiltered,
   NO_FILTERS,
+  sourceNameOf,
 } from "@/lib/library/browse";
 import {
   isOpenLicence,
   loadCatalogue,
   type MuseScorePiece,
   oldFile,
+  linkOf,
   pageOf,
   scoreFile,
   scoreIdOf,
+  siteOf,
   type UploadedPiece,
   type WebPiece,
 } from "@/lib/library/catalogue";
@@ -197,6 +200,25 @@ describe("scores people upload", () => {
     const items = browseItems([], [], [upload("a"), upload("b", { public: true })]);
     expect(items.map(({ source }) => source)).toEqual(["own", "shared"]);
     expect(pageOf(upload("a"))).toBeUndefined();
+  });
+
+  it("are shown as from the site they link to, and stay the learner's own", () => {
+    const page = "https://musescore.com/user/1/scores/2";
+    const [linked, plain] = browseItems([], [], [upload("a", { page }), upload("b")]);
+    expect(sourceNameOf(linked)).toBe("MuseScore");
+    expect(linked.source).toBe("own");
+    expect(pageOf(linked.catalogue!)).toBe(page);
+    expect(isOpenLicence(linked.catalogue!)).toBe(false);
+    expect(sourceNameOf(plain)).toBe("Added by you");
+    expect(siteOf("https://www.example.org/a")).toBe("example.org");
+    expect(siteOf("https://notmusescore.com/a")).toBe("notmusescore.com");
+  });
+
+  it("take a link as people type it, and nothing that is none", () => {
+    expect(linkOf(" musescore.com/user/1/scores/2 ")).toBe("https://musescore.com/user/1/scores/2");
+    expect(linkOf("http://example.org/a?b=1")).toBe("http://example.org/a?b=1");
+    for (const none of ["", "my friend", "friend", "javascript:alert(1)", "https://"])
+      expect(linkOf(none)).toBe("");
   });
 
   it("only count as openly licensed when MuseScore says so and nothing speaks against it", () => {

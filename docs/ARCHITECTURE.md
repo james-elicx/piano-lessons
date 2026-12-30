@@ -94,6 +94,12 @@ index and everything about a user, R2 has the score files. A guest needs no acco
     bars, so those that are cut differently in the new version start over. Which of two files is newer
     nobody can tell: the one uploaded last counts. Other files have no `origin` and are never replaced.
 
+17. **Somebody's own file is theirs to describe.** Of an `upload` the title, composer, arranger, level,
+    genres and link can be changed (`components/library/edit-piece.tsx`), of anything else only the
+    names. The link says which site it is from (`siteOf`), and the card shows that. It stays an
+    `upload`: calling it `pdmx` would need views and votes nobody knows, and could pass for an open
+    licence.
+
 ## Modules and their public API
 
 | Area            | Path                                                                | API                                                                                                                                                                                                                                                                                                                                |

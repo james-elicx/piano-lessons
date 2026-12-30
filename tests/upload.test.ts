@@ -54,8 +54,11 @@ describe("what a file says about itself", () => {
   });
 
   it("cannot put a script in a link", () => {
-    const info = { ...INFO, source: "gmajor", page: "javascript:alert(1)" };
-    expect(readDetails({ ...DETAILS, info })?.info).not.toHaveProperty("page");
+    for (const source of ["gmajor", "upload"])
+      for (const page of ["javascript:alert(1)", "https://"]) {
+        const info = { ...INFO, source, page };
+        expect(readDetails({ ...DETAILS, info })?.info).not.toHaveProperty("page");
+      }
   });
 });
 

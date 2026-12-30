@@ -5,13 +5,18 @@ import { kindsOf } from "./kinds";
 
 export type Tally = Record<string, number>;
 
-/** At the side the kind, the composer and the favourites are one choice; a level goes with each. */
-export const ONLY = {
-  kind: null,
-  composer: null,
-  row: null,
-  favourites: false,
-} satisfies Partial<Filters>;
+/**
+ * At the side the kind, the composer, the favourites and what somebody added are one choice; a level
+ * goes with each. This lets go of all of them. Another source is from the menu, and stays.
+ */
+export const noneOf = ({ source }: Filters) =>
+  ({
+    kind: null,
+    composer: null,
+    row: null,
+    favourites: false,
+    source: source === "own" ? null : source,
+  }) satisfies Partial<Filters>;
 
 const NAMES = {
   level: (item: BrowseItem) => (item.level ? [String(item.level)] : []),
@@ -48,14 +53,17 @@ export interface SideChoices {
   kinds: Tally;
   composers: Tally;
   favourites: number;
+  /** What this person added. */
+  own: number;
 }
 
 export function sideChoices(items: readonly BrowseItem[], filters: Filters): SideChoices {
-  const only = { ...filters, ...ONLY };
+  const only: Filters = { ...filters, ...noneOf(filters) };
   return {
     levels: tallyOf(items, { ...filters, level: null, row: null }, "level"),
     kinds: tallyOf(items, only, "kind"),
     composers: tallyOf(items, only, "composer"),
     favourites: matching(items, { ...only, favourites: true }).length,
+    own: matching(items, { ...only, source: "own" }).length,
   };
 }

@@ -1,5 +1,6 @@
 // Everything of someone who is signed in, on the server. ./local.ts is the same for a guest.
 // A piece has the id of its score, or of the starter it is.
+import type { Level } from "@/lib/lesson/level";
 import type { PieceProgress } from "@/lib/lesson/types";
 import { type Reading, readReading } from "@/lib/reading/progress";
 import { api, get, orNull, send } from "./api";
@@ -71,12 +72,26 @@ export async function getPiece(id: string): Promise<StoredPiece | null> {
   return latest;
 }
 
-export async function renamePiece(id: string, names: { title: string; composer: string }) {
-  await send("PATCH", `/api/scores/${id}`, names);
+/** What `PATCH /api/scores/<id>` takes. All but the names only for somebody's own file. */
+export interface ScoreChange {
+  title: string;
+  composer: string;
+  arranger?: string;
+  level?: Level;
+  genres?: string[];
+  /** "" for none. */
+  page?: string;
+}
+
+export async function editScore(id: string, change: ScoreChange) {
+  await send("PATCH", `/api/scores/${id}`, change);
   latest = null;
   scoreChanges.report();
   changed();
 }
+
+export const renamePiece = (id: string, names: { title: string; composer: string }) =>
+  editScore(id, names);
 
 const pieceUrl = (id: string) => `/api/library/${encodeURIComponent(id)}`;
 

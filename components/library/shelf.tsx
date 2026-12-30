@@ -42,11 +42,11 @@ import { useOpenItem } from "./use-open";
 function titleOf({ level, kind, composer, row, favourites, source, text }: Filters): string {
   const parts = [
     favourites && "Favourites",
+    source === "own" && SOURCE_NAMES.own,
     row && rowTitle(row),
     level && LEVEL_NAMES[level - 1],
     kind && KINDS.find(({ id }) => id === kind)?.name,
     composer,
-    source === "own" && SOURCE_NAMES.own,
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : text.trim() ? "Found" : "All pieces";
 }

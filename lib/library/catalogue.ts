@@ -70,6 +70,8 @@ export interface WebPiece extends Piece {
 /** Somebody's own file. */
 export interface UploadedPiece extends Piece {
   source: "upload";
+  /** Where they got it, if they said so. */
+  page?: string;
   licence?: undefined;
 }
 
@@ -93,9 +95,50 @@ export const pageOf = (piece: CataloguePiece) =>
     ? piece.user === null
       ? undefined
       : `https://musescore.com/user/${piece.user}/scores/${piece.origin}`
-    : piece.source === "upload"
-      ? undefined
-      : piece.page;
+    : piece.page;
+
+/** Those PDMX has most of, in its own words, so that they are the same everywhere. */
+export const GENRES = [
+  "classical",
+  "soundtrack",
+  "pop",
+  "rock",
+  "jazz",
+  "folk",
+  "christmas",
+  "kids",
+  "electronic",
+  "r&b, funk & soul",
+  "religious music",
+  "world music",
+  "hip hop",
+  "country",
+  "metal",
+  "new age",
+];
+
+const SITES: Record<string, string> = {
+  "musescore.com": CATALOGUE_SOURCES.pdmx,
+  "gmajormusictheory.org": CATALOGUE_SOURCES.gmajor,
+  "makingmusicfun.net": CATALOGUE_SOURCES.makingmusicfun,
+  "flowkey.com": CATALOGUE_SOURCES.flowkey,
+};
+
+/** What to call the site an address is on. */
+export function siteOf(page: string): string {
+  const host = new URL(page).hostname.replace(/^www\./, "");
+  const known = Object.keys(SITES).find((site) => host === site || host.endsWith(`.${site}`));
+  return known ? SITES[known] : host;
+}
+
+/** What somebody typed as a full address. "" when it is none. */
+export function linkOf(typed: string): string {
+  const text = typed.trim();
+  const address = /^https?:\/\//i.test(text) ? text : `https://${text}`;
+  return URL.canParse(address) && /^[^.\s]+(\.[^.\s]+)+$/.test(new URL(address).hostname)
+    ? new URL(address).href
+    : "";
+}
 
 export const isCatalogueSource = (kind: string): kind is CatalogueSource =>
   kind in CATALOGUE_SOURCES;

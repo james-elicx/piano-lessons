@@ -22,7 +22,8 @@ const count = (value: unknown) =>
   typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 
 /** Only addresses that are safe to put in a link. */
-const address = (value: unknown) => (/^https?:\/\//i.test(text(value)) ? text(value, 1000) : "");
+const address = (value: unknown) =>
+  /^https?:\/\//i.test(text(value)) && URL.canParse(text(value, 1000)) ? text(value, 1000) : "";
 
 /** Keeps what makes sense of what a file or a browser says. Null when it is no description at all. */
 export function readDetails(value: unknown): ScoreDetails | null {
@@ -52,7 +53,11 @@ function readInfo(value: unknown): ScoreInfo | null {
   };
   switch (from.source) {
     case "upload":
-      return { source: "upload", ...common };
+      return {
+        source: "upload",
+        ...common,
+        ...(address(from.page) && { page: address(from.page) }),
+      };
     case "pdmx":
       return {
         source: "pdmx",

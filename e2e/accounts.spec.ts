@@ -113,6 +113,17 @@ test("a guest makes an account to add music, and only they can see it", async ({
   await finds(page, title, 1);
   await search(page).fill("");
   await expect(page.getByRole("region", { name: "Added by you" })).toContainText(title);
+  const added = page.getByRole("button", { name: /^Added by you/ });
+  await expect(added).toHaveText("Added by you1");
+  await added.click();
+  await expect(added).toHaveAttribute("aria-pressed", "true");
+  await expect(listOf(page).getByRole("listitem")).toHaveCount(1);
+  await page.screenshot({ path: "test-results/added-by-you.png" });
+  // Another choice at the side takes its place.
+  await page.getByRole("button", { name: /^Studies/ }).click();
+  await expect(added).toHaveAttribute("aria-pressed", "false");
+  await expect(listOf(page)).not.toContainText(title);
+  await page.getByRole("button", { name: /^All pieces/ }).click();
 
   await finds(await visitor(browser), title, 0);
   await finds(await visitor(browser, `${randomUUID()}@example.test`), title, 0);
@@ -122,6 +133,75 @@ test("a guest makes an account to add music, and only they can see it", async ({
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
   await finds(page, title, 0);
+  await search(page).fill("");
+  await expect(added).toHaveCount(0);
+});
+
+test("all details of an own upload can be filled in", async ({ page }) => {
+  await signIn(page);
+  await openHome(page);
+  const title = unique("Untitled");
+  await addMusic(page, plain(title));
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  const own = page.getByRole("region", { name: "Added by you" });
+  const card = own.getByRole("listitem");
+  await expect(card).toContainText("From: Added by you");
+  const dialog = page.getByRole("dialog");
+  const edit = async () => {
+    await card.getByRole("button", { name: /More actions/ }).click();
+    await page.getByRole("menuitem", { name: "Edit details" }).click();
+  };
+
+  await edit();
+  await dialog.getByLabel("Title").fill(`${title} edited`);
+  await dialog.getByLabel("Composer").fill("Joe Hisaishi");
+  await dialog.getByLabel("Arranged by").fill("Ann");
+  await dialog.getByRole("radio", { name: "Advanced" }).check();
+  await dialog.getByRole("button", { name: "Soundtrack" }).click();
+  await dialog.getByRole("button", { name: "R&B, funk & soul" }).click();
+  const link = dialog.getByLabel("Link to where it is from");
+  // A mistake is said, and nothing that was typed is lost.
+  await link.fill("a friend");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("not an address");
+  await link.fill("musescore.com/user/1/scores/2");
+  await expect(dialog).toContainText("Its source is shown as MuseScore.");
+  await page.screenshot({ path: "test-results/edit-details.png" });
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await openHome(page, () => page.reload());
+  await expect(card).toContainText("From: MuseScore");
+  await expect(card).toContainText(`${title} edited`);
+  await expect(card).toContainText("Hisaishi");
+  await expect(card).toContainText("Advanced");
+  await card.getByRole("button", { name: /More actions/ }).click();
+  await page.getByRole("menuitem", { name: "About" }).click();
+  await expect(dialog).toContainText("Arranged byAnn");
+  await expect(dialog).toContainText("GenreSoundtrack, R&B, funk & soul");
+  await expect(dialog.getByRole("link", { name: "Open on MuseScore" })).toHaveAttribute(
+    "href",
+    "https://musescore.com/user/1/scores/2",
+  );
+  await page.keyboard.press("Escape");
+
+  // What is there already is filled in, and can be taken away again.
+  await edit();
+  await expect(dialog.getByRole("radio", { name: "Advanced" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Soundtrack" }).click();
+  await link.fill("");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(card).toContainText("From: Added by you");
+
+  // Of a piece from a site only the names can be changed.
+  const other = unique("From a site");
+  await addMusic(page, packed(other));
+  await expect(dialog).toContainText(other);
+  const id = (await dialog.getByRole("link").first().getAttribute("href"))!.split("/").pop()!;
+  const patch = (data: object) =>
+    page.request.patch(`/api/scores/${id}`, { data, headers: { origin: "http://localhost:5274" } });
+  expect((await patch({ level: 4 })).status()).toBe(400);
+  expect((await patch({ title: `${other} renamed` })).ok()).toBe(true);
 });
 
 test("a wrong password says so", async ({ page }) => {
@@ -189,7 +269,9 @@ test("an admin decides what everyone can see", async ({ page, browser }) => {
   await dialog
     .locator("input[type=file]")
     .setInputFiles([packed(open), packed(doubtful, { conflict: true })]);
-  await expect(dialog.getByRole("combobox")).toHaveValue("open");
+  // Nothing becomes public by accident.
+  await expect(dialog.getByRole("combobox")).toHaveValue("me");
+  await dialog.getByRole("combobox").selectOption("open");
   await page.screenshot({ path: "test-results/who-can-see.png" });
   await dialog.getByRole("button", { name: "Upload" }).click();
   await expect(dialog.getByRole("listitem").filter({ hasText: open })).toContainText("everyone");

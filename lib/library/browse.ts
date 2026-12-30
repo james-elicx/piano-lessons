@@ -7,6 +7,7 @@ import {
   type MuseScorePiece,
   oldFile,
   scoreFile,
+  siteOf,
 } from "./catalogue";
 import { kindsOf } from "./kinds";
 import { type RowId, ROW_TESTS } from "./row-tests";
@@ -37,6 +38,10 @@ export interface BrowseItem {
   starter?: Starter;
   catalogue?: CataloguePiece;
 }
+
+/** Where a piece is from, as its card says it. For somebody's own file that is what they said themselves. */
+export const sourceNameOf = ({ source, catalogue }: Pick<BrowseItem, "source" | "catalogue">) =>
+  catalogue?.source === "upload" && catalogue.page ? siteOf(catalogue.page) : SOURCE_NAMES[source];
 
 /** Started and not finished. */
 export const underWay = ({ entry }: Pick<BrowseItem, "entry">) =>

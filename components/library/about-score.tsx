@@ -4,9 +4,9 @@ import type { ReactNode } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Dialog, DialogActions } from "@/components/ui/dialog";
 import { Icon } from "@/components/ui/icon";
-import type { BrowseItem } from "@/lib/library/browse";
+import { type BrowseItem, sourceNameOf } from "@/lib/library/browse";
 import type { Account } from "@/lib/account/types";
-import { CATALOGUE_SOURCES, pageOf } from "@/lib/library/catalogue";
+import { pageOf, siteOf } from "@/lib/library/catalogue";
 import { LEVEL_NAMES } from "@/lib/lesson/level";
 import { FavouriteButton } from "./favourite-button";
 import { barCount, clock, genreName } from "./format";
@@ -92,9 +92,7 @@ export function AboutScore({
             ) : (
               score.arranger && <Fact label="Arranged by">{score.arranger}</Fact>
             )}
-            {score.source !== "upload" && (
-              <Fact label="Source">{CATALOGUE_SOURCES[score.source]}</Fact>
-            )}
+            <Fact label="Source">{sourceNameOf(item)}</Fact>
             <Fact label="Difficulty">{LEVEL_NAMES[score.level - 1]}</Fact>
             {score.hand && (
               <Fact label="Hands">
@@ -140,7 +138,7 @@ export function AboutScore({
             </div>
             {page && (
               <ButtonLink href={page} target="_blank" rel="noreferrer">
-                {shared ? "Open on MuseScore" : "Open original"}
+                {siteOf(page) === "MuseScore" ? "Open on MuseScore" : "Open original"}
               </ButtonLink>
             )}
             <Button variant="primary" onClick={() => onOpen(item)}>

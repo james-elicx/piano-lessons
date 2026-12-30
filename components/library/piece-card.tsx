@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { Icon } from "@/components/ui/icon";
 import type { Account } from "@/lib/account/types";
 import { groundOf } from "@/lib/cover/draw";
-import { type BrowseItem, type Sort, SOURCE_NAMES, underWay } from "@/lib/library/browse";
+import { type BrowseItem, type Sort, sourceNameOf, underWay } from "@/lib/library/browse";
 import type { MuseScorePiece } from "@/lib/library/catalogue";
 import { LEVEL_NAMES } from "@/lib/lesson/level";
 import { LevelBars } from "./difficulty";
@@ -68,7 +68,7 @@ export function PieceCard({ item, actions }: { item: BrowseItem; actions: CardAc
       />
       <p className="pointer-events-none absolute top-2 left-2 max-w-[calc(100%-1rem)] truncate rounded-md bg-room px-1.5 py-0.5 text-xs text-ink">
         <span className="sr-only">From: </span>
-        {SOURCE_NAMES[item.source]}
+        {sourceNameOf(item)}
       </p>
       <h3
         title={item.title}

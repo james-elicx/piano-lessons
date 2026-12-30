@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import { Icon } from "@/components/ui/icon";
-import { type Filters, isFiltered } from "@/lib/library/browse";
-import { ONLY, type SideChoices, type Tally } from "@/lib/library/choices";
+import { type Filters, isFiltered, SOURCE_NAMES } from "@/lib/library/browse";
+import { noneOf, type SideChoices, type Tally } from "@/lib/library/choices";
 import { KINDS } from "@/lib/library/kinds";
 import { byCount, type Counts } from "@/lib/library/rows";
 import { type Level, LEVEL_NAMES } from "@/lib/lesson/level";
@@ -32,14 +32,18 @@ export const chooseLevel = (now: Filters, level: Level) => ({
   row: null,
 });
 export const chooseKind = (now: Filters, kind: string) => ({
-  ...ONLY,
+  ...noneOf(now),
   kind: now.kind === kind ? null : kind,
 });
 const chooseComposer = (now: Filters, composer: string) => ({
-  ...ONLY,
+  ...noneOf(now),
   composer: now.composer === composer ? null : composer,
 });
-const chooseFavourites = (now: Filters) => ({ ...ONLY, favourites: !now.favourites });
+const chooseFavourites = (now: Filters) => ({ ...noneOf(now), favourites: !now.favourites });
+const chooseOwn = (now: Filters) => ({
+  ...noneOf(now),
+  source: now.source === "own" ? null : ("own" as const),
+});
 
 export const kindName = (id: string) => KINDS.find((kind) => kind.id === id)?.name ?? id;
 /** Those with pieces, in an order that stays the same whatever is chosen. */
@@ -70,6 +74,17 @@ export function Sidebar({ filters, counts, side, onChoose, onClear }: Choices) {
           <Icon name="heart" size={18} />
           Favourites
         </Choice>
+        {/* As on the page itself, only for someone who added something. */}
+        {(counts.own > 0 || filters.source === "own") && (
+          <Choice
+            on={filters.source === "own"}
+            count={side.own}
+            onClick={() => onChoose(chooseOwn(filters))}
+          >
+            <Icon name="upload" size={18} />
+            {SOURCE_NAMES.own}
+          </Choice>
+        )}
       </div>
       <Group title="Level">
         {LEVELS.map((level) => (

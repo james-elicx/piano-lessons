@@ -82,6 +82,8 @@ export function ownRows(items: readonly BrowseItem[], favourites: ReadonlySet<st
 /** What the page says about all pieces, also before it has them all. */
 export interface Counts {
   total: number;
+  /** What this person added. */
+  own: number;
   levels: Tally;
   kinds: Tally;
   composers: Tally;
@@ -92,6 +94,7 @@ export interface Counts {
 export function countItems(items: readonly BrowseItem[]): Counts {
   const counts: Counts = {
     total: items.length,
+    own: items.filter(({ source }) => source === "own").length,
     levels: {},
     kinds: {},
     composers: {},
@@ -121,6 +124,7 @@ export function addCounts(all: readonly Counts[]): Counts {
   };
   return {
     total: all.reduce((total, counts) => total + counts.total, 0),
+    own: all.reduce((own, counts) => own + counts.own, 0),
     levels: sum(({ levels }) => levels),
     kinds: sum(({ kinds }) => kinds),
     composers: sum(({ composers }) => composers),

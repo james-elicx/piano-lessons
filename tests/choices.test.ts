@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { browse, browseItems, NO_FILTERS } from "@/lib/library/browse";
 import type { CataloguePiece } from "@/lib/library/catalogue";
-import { menuChoices, ONLY, sideChoices } from "@/lib/library/choices";
+import { menuChoices, noneOf, sideChoices } from "@/lib/library/choices";
 
 const piece = (id: string, change: Partial<CataloguePiece>) =>
   ({
@@ -54,8 +54,21 @@ describe("what there is to choose from", () => {
       kinds: { sonatas: 1, dances: 1 },
       composers: { Ben: 1, Cy: 1 },
       favourites: 1,
+      own: 0,
     });
     for (const [kind, count] of Object.entries(side.kinds))
-      expect(browse(items, { ...filters, ...ONLY, kind })).toHaveLength(count);
+      expect(browse(items, { ...filters, ...noneOf(filters), kind })).toHaveLength(count);
+  });
+
+  it("lets go of what somebody added for another choice at the side, but not of a source from the menu", () => {
+    const own = { ...NO_FILTERS, source: "own" as const };
+    expect(browse(items, own)).toHaveLength(sideChoices(items, NO_FILTERS).own);
+    expect(sideChoices(items, own)).toMatchObject({
+      own: 1,
+      levels: { 2: 1 },
+      kinds: { dances: 2 },
+    });
+    expect(noneOf(own).source).toBeNull();
+    expect(noneOf({ ...NO_FILTERS, source: "pdmx" }).source).toBe("pdmx");
   });
 });

@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Button, IconButton } from "@/components/ui/button";
-import { TextField } from "@/components/ui/controls";
 import { Dialog, DialogActions } from "@/components/ui/dialog";
 import { Menu, type MenuItem } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/toast";
@@ -10,7 +9,8 @@ import type { Account } from "@/lib/account/types";
 import { send } from "@/lib/library/api";
 import type { BrowseItem } from "@/lib/library/browse";
 import { libraryChanges, scoreChanges } from "@/lib/library/changes";
-import { deletePiece, renamePiece } from "@/lib/library/store";
+import { deletePiece } from "@/lib/library/store";
+import { EditPiece, uploadOf } from "./edit-piece";
 
 /** Whether the score itself is this user's to change: their own upload, or for an admin a public one. */
 export const canChange = ({ catalogue }: BrowseItem, account: Account | null) =>
@@ -28,10 +28,9 @@ export function PieceMenu({
   onAbout?: () => void;
   className?: string;
 }) {
-  const { title, composer, entry, catalogue } = item;
+  const { title, entry, catalogue } = item;
   const toast = useToast();
-  const [shown, setShown] = useState<"rename" | "delete" | null>(null);
-  const [names, setNames] = useState({ title: "", composer: "" });
+  const [shown, setShown] = useState<"edit" | "delete" | null>(null);
   const close = () => setShown(null);
   /** The piece itself is not theirs to delete, so it stays for the next time. */
   const stays = Boolean(account || item.starter || catalogue);
@@ -78,18 +77,15 @@ export function PieceMenu({
     }
   };
 
-  const rename: MenuItem = {
-    label: "Rename",
+  const edit: MenuItem = {
+    label: uploadOf(item, account) ? "Edit details" : "Rename",
     icon: "pencil",
-    onSelect: () => {
-      setNames({ title, composer });
-      setShown("rename");
-    },
+    onSelect: () => setShown("edit"),
   };
   const items: MenuItem[] = [
     ...(onAbout ? [{ label: "About", icon: "info" as const, onSelect: onAbout }] : []),
-    ...(!account && entry ? [rename] : []),
-    ...(canChange(item, account) ? [rename] : []),
+    ...(!account && entry ? [edit] : []),
+    ...(canChange(item, account) ? [edit] : []),
     ...(account?.admin && catalogue
       ? [
           {
@@ -135,37 +131,13 @@ export function PieceMenu({
         )}
         items={items}
       />
-      <Dialog open={shown === "rename"} onClose={close} title="Rename piece">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            renamePiece(catalogue && account ? catalogue.id : entry!.id, names).then(close, report);
-          }}
-        >
-          <div className="space-y-4">
-            <TextField
-              label="Title"
-              required
-              value={names.title}
-              onFocus={(event) => event.target.select()}
-              onChange={(event) => setNames({ ...names, title: event.target.value })}
-            />
-            <TextField
-              label="Composer"
-              value={names.composer}
-              onChange={(event) => setNames({ ...names, composer: event.target.value })}
-            />
-          </div>
-          <DialogActions>
-            <Button variant="quiet" onClick={close}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary">
-              Save
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+      <EditPiece
+        item={item}
+        account={account}
+        open={shown === "edit"}
+        onClose={close}
+        onError={report}
+      />
       <Dialog open={shown === "delete"} onClose={close} title={`Delete ${title}?`}>
         <p>
           {catalogue?.public

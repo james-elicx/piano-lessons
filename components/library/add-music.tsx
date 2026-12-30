@@ -100,8 +100,8 @@ export function AddMusicDialog({
 }
 
 const AUDIENCES: { value: Audience; label: string }[] = [
-  { value: "open", label: "Everyone, if the licence is open" },
   { value: "me", label: "Only me" },
+  { value: "open", label: "Everyone, if the licence is open" },
   { value: "everyone", label: "Everyone" },
 ];
 const EXPLAINED: Record<Audience, string> = {
@@ -119,7 +119,7 @@ function ChooseAudience({
   files: File[];
   onUpload: (audience: Audience) => void;
 }) {
-  const [audience, setAudience] = useState<Audience>("open");
+  const [audience, setAudience] = useState<Audience>("me");
   return (
     <>
       <p className="mb-4 truncate font-medium">
