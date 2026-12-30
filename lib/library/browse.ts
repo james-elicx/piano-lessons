@@ -142,8 +142,8 @@ export function browseItems(
                   ? "shared"
                   : "own",
         level: starter?.level ?? piece?.level ?? entry.level,
-        // Not known for a starter that is kept on the server.
-        seconds: entry.seconds || null,
+        // The server does not keep it for a starter.
+        seconds: entry.seconds || (starter?.seconds ?? null),
         entry,
         starter,
         catalogue: piece,
@@ -158,7 +158,7 @@ export function browseItems(
           composer: starter.composer,
           source: "built-in",
           level: starter.level,
-          seconds: null,
+          seconds: starter.seconds,
           starter,
         }),
       ),
@@ -259,13 +259,17 @@ const ORDER: Record<Sort, Order> = {
   title: (a, b) => a.title.localeCompare(b.title, "en", { numeric: true }),
 };
 
-/** Genres worth offering, the most common first. */
-export function genresOf(catalogue: readonly CataloguePiece[]): string[] {
-  const counts = new Map<string, number>();
+/** How many pieces each genre has. */
+export function countGenres(catalogue: readonly CataloguePiece[]): Record<string, number> {
+  const counts: Record<string, number> = {};
   for (const genre of catalogue.flatMap((piece) => piece.genres))
-    counts.set(genre, (counts.get(genre) ?? 0) + 1);
-  return [...counts]
+    counts[genre] = (counts[genre] ?? 0) + 1;
+  return counts;
+}
+
+/** Genres worth offering, the most common first. */
+export const commonGenres = (counts: Record<string, number>): string[] =>
+  Object.entries(counts)
     .filter(([, count]) => count >= 10)
     .sort((a, b) => b[1] - a[1])
     .map(([genre]) => genre);
-}

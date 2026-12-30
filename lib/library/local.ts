@@ -3,12 +3,16 @@ import type { PieceProgress } from "@/lib/lesson/types";
 import { type Reading, readReading } from "@/lib/reading/progress";
 import type { ImportedPiece } from "@/lib/score/types";
 import { libraryChanges } from "./changes";
+import { rememberGuest } from "./first-view";
 import { ask, type StoreName, transact } from "./db";
 import { DEFAULT_SETTINGS, readSettings, type PracticeSettings } from "./settings";
 import { byRecent, entryFor, type LibraryEntry, type LocalEntry } from "./summary";
 import type { StoredPiece } from "./types";
 
-const changed = () => libraryChanges.report();
+const changed = () => {
+  rememberGuest(true);
+  libraryChanges.report();
+};
 
 /** Most recently used first. Never loads a score. */
 export async function listPieces(): Promise<LibraryEntry[]> {
@@ -174,6 +178,7 @@ export const getReading = (): Promise<Reading> =>
 export const saveReading = (reading: Reading): Promise<void> =>
   transact(["settings"], "readwrite", async (store) => {
     store("settings").put(reading, READING_KEY);
+    rememberGuest(true);
   });
 
 const FAVOURITES_KEY = "favourites";

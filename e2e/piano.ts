@@ -132,6 +132,14 @@ export const test = base.extend<{ problems: string[] }>({
   ],
 });
 
+/**
+ * The server draws the page, so seeing a button does not mean that it works yet. It does once the
+ * browser asks for the rest of the list.
+ */
+export async function openHome(page: Page, load: () => Promise<unknown> = () => page.goto("/")) {
+  await Promise.all([page.waitForResponse(PUBLIC_SCORES), load()]);
+}
+
 export async function connectPiano(page: Page) {
   await page.getByRole("button", { name: "Connect piano" }).click();
   await expect(page.getByRole("button", { name: /Test Piano/ })).toBeVisible();
@@ -139,7 +147,7 @@ export async function connectPiano(page: Page) {
 }
 
 export async function openStarter(page: Page, title: RegExp) {
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: title }).first().click();
   await page.waitForURL(/\/practice\//);
   await connectPiano(page);

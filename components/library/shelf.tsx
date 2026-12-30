@@ -1,7 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { type ReactNode, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Button, IconButton } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import type { Account } from "@/lib/account/types";
@@ -13,7 +21,6 @@ import {
   browseItems,
   favouriteKey,
   type Filters,
-  genresOf,
   isFiltered,
   NO_FILTERS,
   SOURCE_NAMES,
@@ -21,45 +28,66 @@ import {
   underWay,
 } from "@/lib/library/browse";
 import { type MuseScorePiece, oldFile } from "@/lib/library/catalogue";
+import { type ListStart, SAVED_FILTERS } from "@/lib/library/first-view";
 import { STARTERS } from "@/lib/library/starters";
 import type { LibraryEntry } from "@/lib/library/store";
 import { AboutScore } from "./about-score";
 import { FavouriteButton } from "./favourite-button";
 import { FilterBar } from "./filter-bar";
-import { barCount, clock, compact, percent, shortName, splitTitle } from "./format";
+import { clock, compact, percent, shortName, splitTitle } from "./format";
 import { canChange, PieceMenu } from "./piece-menu";
 import { PreviewDialog } from "./preview-dialog";
 import { useCatalogue } from "./use-catalogue";
 import { useCover } from "./use-cover";
+import { useCameWithPage, useShowWhen } from "./use-first-view";
 import { useFavourites } from "./use-favourites";
 import { useOpenItem } from "./use-open";
 
 const GRID =
   "grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-4 sm:grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] sm:gap-5";
 
-const SAVED = "piano-lessons-browse";
-
-/** Kept for this tab, so a lesson does not undo a search. */
 function savedFilters(): Filters {
   try {
-    return { ...NO_FILTERS, ...JSON.parse(sessionStorage.getItem(SAVED) ?? "{}") };
+    return { ...NO_FILTERS, ...JSON.parse(sessionStorage.getItem(SAVED_FILTERS) ?? "{}") };
   } catch {
     return NO_FILTERS;
   }
 }
 
 /** Lessons under way and everything there is to start on, to look through and pick from. */
-export function Shelf({ entries, account }: { entries: LibraryEntry[]; account: Account | null }) {
-  const { catalogue, failed, reload } = useCatalogue();
+export function Shelf({
+  entries,
+  account,
+  start,
+  favourites: given,
+  ready,
+}: {
+  entries: LibraryEntry[];
+  account: Account | null;
+  /** What came with the page, see lib/library/first-view.ts. */
+  start: ListStart | null;
+  favourites: string[] | null;
+  /** `entries` are the ones this person has, not just none yet. */
+  ready: boolean;
+}) {
+  const { catalogue, genres, missing, complete, failed, reload } = useCatalogue(start);
   const { opening, open } = useOpenItem();
-  const [filters, setFilters] = useState(savedFilters);
-  const { favourites, setFavourite } = useFavourites();
+  // The server does not know a search from before a reload, so the first render has none either.
+  const cameWithPage = useCameWithPage();
+  const [filters, setFilters] = useState(() => (cameWithPage ? NO_FILTERS : savedFilters()));
+  const [restored, setRestored] = useState(!cameWithPage);
+  useLayoutEffect(() => {
+    if (restored) return;
+    setFilters(savedFilters());
+    setRestored(true);
+  }, [restored]);
+  const { favourites, setFavourite } = useFavourites(given);
   const [shown, setShown] = useState<{ window: "about" | "preview"; key: string } | null>(null);
 
   const change = (next: Filters) => {
     setFilters(next);
     try {
-      sessionStorage.setItem(SAVED, JSON.stringify(next));
+      sessionStorage.setItem(SAVED_FILTERS, JSON.stringify(next));
     } catch {
       // Without storage the filters last until the next lesson.
     }
@@ -69,7 +97,6 @@ export function Shelf({ entries, account }: { entries: LibraryEntry[]; account: 
     () => browseItems(entries, STARTERS, catalogue, favourites),
     [entries, catalogue, favourites],
   );
-  const genres = useMemo(() => genresOf(catalogue), [catalogue]);
   // Typing stays smooth while thousands of pieces are looked through.
   const settled = useDeferredValue(filters);
   const searching = isFiltered(settled);
@@ -78,6 +105,11 @@ export function Shelf({ entries, account }: { entries: LibraryEntry[]; account: 
     () => browse(searching ? items : items.filter((item) => !underWay(item)), settled),
     [items, searching, settled],
   );
+
+  // Anything but the usual list needs all of it.
+  const usual = !searching && settled.sort === NO_FILTERS.sort;
+  useShowWhen(ready && restored && settled === filters && (usual || complete || failed));
+  const count = found.length + (searching ? 0 : missing);
 
   const toggleFavourite = (item: BrowseItem) => {
     setFavourite(favouriteKey(item), !item.favourite);
@@ -122,7 +154,11 @@ export function Shelf({ entries, account }: { entries: LibraryEntry[]; account: 
       <Section
         id="choose"
         title="Choose a piece"
-        note={`${found.length.toLocaleString("en")} ${found.length === 1 ? "piece" : "pieces"}`}
+        note={
+          searching && !complete && !failed
+            ? "Looking…"
+            : `${count.toLocaleString("en")} ${count === 1 ? "piece" : "pieces"}`
+        }
       >
         <FilterBar filters={filters} genres={genres} onChange={change} />
         {failed && (
@@ -135,11 +171,13 @@ export function Shelf({ entries, account }: { entries: LibraryEntry[]; account: 
           // A new search starts at the top again.
           <LongList key={JSON.stringify(settled)} items={found} card={card} />
         ) : (
-          <p className="py-10 text-center text-soft">
-            {settled.favourites && !items.some((item) => item.favourite)
-              ? "No favourites yet. Choose the heart on a piece to keep it here."
-              : "Nothing found. Try fewer filters or another spelling."}
-          </p>
+          (complete || failed) && (
+            <p className="py-10 text-center text-soft">
+              {settled.favourites && !items.some((item) => item.favourite)
+                ? "No favourites yet. Choose the heart on a piece to keep it here."
+                : "Nothing found. Try fewer filters or another spelling."}
+            </p>
+          )
         )}
       </Section>
       <AboutScore item={inWindow("about")} account={account} {...windowActions} />
@@ -249,6 +287,8 @@ function Card({
             height={144}
             decoding="sync"
             loading="lazy"
+            // After the code that makes the buttons work.
+            fetchPriority="low"
             className="size-full object-contain"
           />
         )}
@@ -300,18 +340,14 @@ function ItemCard({
 }) {
   const { entry, catalogue, seconds } = item;
   const cover = useCover(item);
-  const length = entry
-    ? `${barCount(entry.bars)}, ${clock(entry.seconds)}`
-    : seconds
-      ? clock(seconds)
-      : "";
+  const byline = [seconds && clock(seconds), shortName(item.composer)].filter(Boolean).join(" · ");
   // Titles from the catalogue were tidied, and what follows a dash there tells pieces apart.
   const name = catalogue ? item.title : splitTitle(item.title)[0];
   return (
     <Card
       cover={cover}
       source={SOURCE_NAMES[item.source]}
-      byline={opening ? "Opening…" : shortName(item.composer) || length}
+      byline={opening ? "Opening…" : byline}
       level={item.level}
       popularity={catalogue?.source === "pdmx" && <Popularity of={catalogue} sort={sort} />}
       progress={underWay(item) ? entry!.progress : undefined}

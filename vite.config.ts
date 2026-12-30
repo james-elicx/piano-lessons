@@ -30,9 +30,10 @@ export default defineConfig(({ command }) => ({
   staged: {
     "*": "vp check --fix",
   },
-  fmt: { ignorePatterns: ["vendor/**", "public/**", "**/*.musicxml"] },
+  // Copies of the project that agents work in are checked where they are.
+  fmt: { ignorePatterns: [".claude/worktrees/**", "vendor/**", "public/**", "**/*.musicxml"] },
   lint: {
-    ignorePatterns: ["vendor/**"],
+    ignorePatterns: [".claude/worktrees/**", "vendor/**"],
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
     rules: { "vite-plus/prefer-vite-plus-imports": "error" },
     options: { typeAware: true, typeCheck: true },

@@ -4,15 +4,18 @@ import { strToU8, zipSync } from "fflate";
 import { odeToJoy } from "../lib/dev/fixture";
 import { packScore } from "../lib/library/packed";
 import type { ScoreInfo } from "../lib/library/score-info";
-import { addMusic, ADMIN, expect, openStarter, PUBLIC_SCORES, signIn, test } from "./piano";
+import {
+  addMusic,
+  ADMIN,
+  expect,
+  openHome,
+  openStarter,
+  PUBLIC_SCORES,
+  signIn,
+  test,
+} from "./piano";
 
 const shelfOf = (page: Page) => page.getByRole("region", { name: "Choose a piece" });
-
-/** The shelf is drawn in the browser, so once it is there the buttons work. */
-async function openHome(page: Page) {
-  await page.goto("/");
-  await expect(shelfOf(page).getByRole("listitem").first()).toBeVisible();
-}
 
 /** A title nobody else has: what tests upload stays there for the next run. */
 const unique = (name: string) => `${name} ${randomUUID().slice(0, 8)}`;
@@ -72,8 +75,12 @@ async function visitor(browser: Browser, email?: string) {
 }
 
 async function finds(page: Page, title: string, count: number) {
-  await page.reload();
+  await openHome(page, () => page.reload());
   await shelfOf(page).getByRole("searchbox").fill(title);
+  // Not "Looking…": all of the list has been looked through.
+  await expect(shelfOf(page).getByRole("status")).toHaveText(
+    count === 1 ? "1 piece" : `${count} pieces`,
+  );
   await expect(shelfOf(page).getByRole("listitem")).toHaveCount(count);
 }
 
@@ -91,9 +98,9 @@ test("a guest makes an account to add music, and only they can see it", async ({
   await making.getByLabel("Email").fill(email);
   await making.getByLabel("Password").fill("only-for-tests");
   await page.screenshot({ path: "test-results/create-account.png" });
-  await making.getByRole("button", { name: "Create account" }).click();
+  // This loads the page again.
+  await openHome(page, () => making.getByRole("button", { name: "Create account" }).click());
   await expect(page.getByRole("button", { name: "Account", exact: true })).toBeVisible();
-  await expect(shelfOf(page).getByRole("listitem").first()).toBeVisible();
 
   const title = unique("Mine");
   await addMusic(page, plain(title));

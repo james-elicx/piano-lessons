@@ -50,11 +50,13 @@ function LitPiano({ lit }: { lit: ReadonlySet<number> }) {
 }
 
 /** The way to the reading drill, with what has been learned there. */
-export function ReadingPanel() {
-  const [reading, setReading] = useState<Reading | null>(null);
+export function ReadingPanel({ given }: { given: Reading | null }) {
+  const [reading, setReading] = useState(given);
+  const [fromServer] = useState(given !== null);
   useEffect(() => {
+    if (fromServer) return;
     getReading().then(setReading, () => setReading(NEW_READING));
-  }, []);
+  }, [fromServer]);
   const known = reading ? knownNotes(reading).length : 0;
   return (
     <section

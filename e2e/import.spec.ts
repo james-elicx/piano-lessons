@@ -1,6 +1,6 @@
 import tonejs from "@tonejs/midi";
 import { odeToJoy } from "../lib/dev/fixture";
-import { addMusic, expect, signIn, test } from "./piano";
+import { addMusic, expect, openHome, signIn, test } from "./piano";
 
 test.beforeEach(({ page }) => signIn(page).then(() => {}));
 
@@ -27,7 +27,7 @@ for (const [kind, name, bytes] of [
   ["MIDI", "tune.mid", midiFile],
 ] as const) {
   test(`a ${kind} file becomes a lesson`, async ({ page }) => {
-    await page.goto("/");
+    await openHome(page);
     await page.waitForLoadState("networkidle");
     await addMusic(page, upload(name, bytes()));
     await page.getByRole("dialog").getByRole("link", { name: "Start learning" }).click();
@@ -38,7 +38,7 @@ for (const [kind, name, bytes] of [
 }
 
 test("music is added in a window of its own", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("region", { name: "Choose a piece" })).toBeVisible();
   await page.getByRole("button", { name: "Add sheet music" }).click();
   const dialog = page.getByRole("dialog", { name: "Add sheet music" });
@@ -64,7 +64,7 @@ test("music is added in a window of its own", async ({ page }) => {
 });
 
 test("a file dropped on the page opens that window", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("region", { name: "Choose a piece" })).toBeVisible();
   const files = await page.evaluateHandle(
     (bytes) => {
@@ -83,7 +83,7 @@ test("a file dropped on the page opens that window", async ({ page }) => {
 });
 
 test("a PDF explains what to do instead", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   await page.waitForLoadState("networkidle");
   await addMusic(page, upload("song.pdf", Buffer.from("%PDF-1.7\n%stub")));
   await expect(page.getByText(/picture of the notes/i)).toBeVisible();

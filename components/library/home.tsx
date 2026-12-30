@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AccountButton } from "@/components/account/account-button";
 import { MovePanel } from "@/components/account/move-panel";
 import { SignInDialog } from "@/components/account/sign-in-dialog";
@@ -9,17 +9,27 @@ import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { ToastProvider } from "@/components/ui/toast";
 import type { Account } from "@/lib/account/types";
-import type { LibraryEntry } from "@/lib/library/store";
+import { type FirstView, rememberGuest } from "@/lib/library/first-view";
+import { entriesOf } from "@/lib/library/remote";
+import { getFavourites, getReading, type LibraryEntry, listPieces } from "@/lib/library/store";
+import { knownNotes, readReading } from "@/lib/reading/progress";
 import { AddMusicDialog, DropHint, usePageDrop } from "./add-music";
 import { ReadingPanel } from "./reading-panel";
 import { Shelf } from "./shelf";
+import { useCameWithPage } from "./use-first-view";
 import { useLibrary } from "./use-library";
 import { useUploads } from "./use-uploads";
 
-export function Home({ account }: { account: Account | null }) {
+interface Props {
+  account: Account | null;
+  /** Null when the server could not get it. */
+  first: FirstView | null;
+}
+
+export function Home(props: Props) {
   return (
     <ToastProvider>
-      <Library account={account} />
+      <Library {...props} />
     </ToastProvider>
   );
 }
@@ -28,8 +38,32 @@ const NONE: LibraryEntry[] = [];
 
 const FOR_UPLOADS = "Sheet music you add is kept in your account, where only you can see it.";
 
-function Library({ account }: { account: Account | null }) {
-  const { library, reload } = useLibrary();
+/** True once the browser has said what a guest did here before. */
+function useGuestRead(account: Account | null): boolean {
+  const [read, setRead] = useState(false);
+  useEffect(() => {
+    if (account) return;
+    void Promise.all([listPieces(), getFavourites(), getReading()])
+      .then(([pieces, favourites, reading]) =>
+        rememberGuest(pieces.length + favourites.length + knownNotes(reading).length > 0),
+      )
+      // The library itself says when storage does not work.
+      .catch(() => {})
+      .finally(() => setRead(true));
+  }, [account]);
+  return read;
+}
+
+function Library({ account, first }: Props) {
+  const cameWithPage = useCameWithPage();
+  // What someone did themselves can have changed since the server was asked, unless this is new.
+  const [mine] = useState(() => {
+    if (!cameWithPage || !first?.mine) return null;
+    const { pieces, favourites, reading } = first.mine;
+    return { pieces: entriesOf(pieces), favourites, reading: readReading(reading) };
+  });
+  const { library, reload } = useLibrary(mine?.pieces ?? null);
+  const guestRead = useGuestRead(account);
   const { uploads, addFiles, stop, clear } = useUploads();
   const [adding, setAdding] = useState(false);
   /** Null when closed, else what it is needed for. */
@@ -101,7 +135,7 @@ function Library({ account }: { account: Account | null }) {
         onClose={() => setSigningIn(null)}
       />
 
-      {library.status !== "loading" && (
+      {(cameWithPage || library.status !== "loading") && (
         <main id="library" tabIndex={-1} className="mt-4 flex flex-col gap-10 outline-none!">
           {library.status === "failed" && (
             <div role="alert" className="rounded-card border border-line bg-panel p-6">
@@ -115,8 +149,14 @@ function Library({ account }: { account: Account | null }) {
             </div>
           )}
           {account && <MovePanel account={account} />}
-          <ReadingPanel />
-          <Shelf entries={pieces} account={account} />
+          <ReadingPanel given={mine?.reading ?? null} />
+          <Shelf
+            entries={pieces}
+            account={account}
+            start={first}
+            favourites={mine?.favourites ?? null}
+            ready={library.status !== "loading" && (account !== null || guestRead)}
+          />
         </main>
       )}
     </div>

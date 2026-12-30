@@ -1,6 +1,7 @@
 import { env, waitUntil } from "cloudflare:workers";
 import type { Account } from "@/lib/account/types";
 import type { CataloguePiece } from "@/lib/library/catalogue";
+import { joinStarts, type ListStart, startOf } from "@/lib/library/first-view";
 import type { ScoreDetails } from "@/lib/library/score-info";
 import { notFound, Refusal } from "./api";
 
@@ -19,7 +20,7 @@ const COLUMNS = "id, ownerId, public, hash, cover, title, composer, info";
 
 /** The list of what everyone can see. Any other list is called after the user it belongs to. */
 const PUBLIC = "public";
-/** Goes up when pieces look different in a list, so browsers and caches do not keep the old look. */
+/** Goes up when pieces look different in a list, or another order comes first, so browsers and caches do not keep the old look. */
 const LIST_FORMAT = 1;
 
 /** Far above any piano score: the largest of ten thousand is half a megabyte. */
@@ -50,12 +51,25 @@ const changedList = (list: string) =>
      on conflict (list) do update set version = version + 1`,
   ).bind(list);
 
-/** Only read again when it has changed since the browser, or this data centre, last had it. */
-async function listOf(list: string, request: Request, where: D1PreparedStatement) {
-  const version = await env.DB.prepare("select version from listVersion where list = ?")
+const listRows = async (list: string) => {
+  const { results } = await (
+    list === PUBLIC
+      ? env.DB.prepare(`select ${COLUMNS} from score where public = 1 order by createdAt`)
+      : // Uploads only their owner can see. The others are in the public list.
+        env.DB.prepare(`select ${COLUMNS} from score where ownerId = ? and public = 0`).bind(list)
+  ).all<ScoreRow>();
+  return results;
+};
+
+const versionOf = async (list: string) =>
+  (await env.DB.prepare("select version from listVersion where list = ?")
     .bind(list)
-    .first<number>("version");
-  const etag = `W/"${LIST_FORMAT}-${version ?? 0}"`;
+    .first<number>("version")) ?? 0;
+
+/** Only read again when it has changed since the browser, or this data centre, last had it. */
+async function listOf(list: string, request: Request) {
+  const version = await versionOf(list);
+  const etag = `W/"${LIST_FORMAT}-${version}"`;
   // The browser asks every time, which costs one row, and mostly hears that nothing changed.
   const headers = {
     etag,
@@ -64,29 +78,39 @@ async function listOf(list: string, request: Request, where: D1PreparedStatement
   if (request.headers.get("if-none-match") === etag)
     return new Response(null, { status: 304, headers });
 
-  const read = async () => {
-    const { results } = await where.all<ScoreRow>();
-    return new Response(`[${results.map(pieceJson).join(",")}]`);
-  };
+  const read = async () => new Response(`[${(await listRows(list)).map(pieceJson).join(",")}]`);
   const { body } =
-    list === PUBLIC ? await cached(`list/${LIST_FORMAT}/${version ?? 0}`, read) : await read();
+    list === PUBLIC ? await cached(`list/${LIST_FORMAT}/${version}`, read) : await read();
   return new Response(body, { headers: { ...headers, "content-type": "application/json" } });
 }
 
-export const publicList = (request: Request) =>
-  listOf(
-    PUBLIC,
-    request,
-    env.DB.prepare(`select ${COLUMNS} from score where public = 1 order by createdAt`),
-  );
+export const publicList = (request: Request) => listOf(PUBLIC, request);
+export const ownList = (request: Request, { id }: Account) => listOf(id, request);
 
-/** Uploads only their owner can see. The others are in the public list. */
-export const ownList = (request: Request, { id }: Account) =>
-  listOf(
-    id,
-    request,
-    env.DB.prepare(`select ${COLUMNS} from score where ownerId = ? and public = 0`).bind(id),
+/** Kept until the list changes: finding out what comes first means reading all of it. */
+async function listStart(list: string): Promise<ListStart> {
+  const name = `start/${LIST_FORMAT}/${list}/${await versionOf(list)}`;
+  const start = await cached(name, async () =>
+    Response.json(startOf((await listRows(list)).map(pieceOf))),
   );
+  return start.json();
+}
+
+/** The beginning of everything this visitor can see, with all pieces they have opened. */
+export async function visibleStart(account: Account | null): Promise<ListStart> {
+  if (!account) return listStart(PUBLIC);
+  const [everyones, own, opened] = await Promise.all([
+    listStart(PUBLIC),
+    listStart(account.id),
+    env.DB.prepare(
+      `select ${COLUMNS} from score
+       where id in (select scoreId from piece where userId = ?1) and (public = 1 or ownerId = ?1)`,
+    )
+      .bind(account.id)
+      .all<ScoreRow>(),
+  ]);
+  return joinStarts([everyones, own], opened.results.map(pieceOf));
+}
 
 /** In the cache of the data centre. The address is not one anybody can ask for from outside. */
 async function cached(name: string, read: () => Promise<Response>): Promise<Response> {

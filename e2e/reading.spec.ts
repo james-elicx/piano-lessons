@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { staffNote } from "../lib/reading/notes";
 import type { Hand } from "../lib/score/types";
-import { connectPiano, expect, openStarter, test } from "./piano";
+import { connectPiano, expect, openHome, openStarter, test } from "./piano";
 
 const asked = (page: Page) => page.getByTestId("here").getAttribute("data-note");
 
@@ -34,7 +34,7 @@ async function readRound(page: Page) {
 test("notes are learned in a round, turn into a tune, and are remembered", async ({ page }) => {
   // A piece in progress, for the tune.
   await openStarter(page, /ode to joy/i);
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("link", { name: "Find the note" }).click();
   await page.waitForURL(/\/read$/);
   await connectPiano(page);

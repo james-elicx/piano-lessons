@@ -61,6 +61,11 @@
     cursor: pointer;
   }
 
+  /* See lib/library/first-view.ts. */
+  [data-held] #library {
+    visibility: hidden;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;

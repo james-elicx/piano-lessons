@@ -2,9 +2,10 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   browse,
   browseItems,
+  commonGenres,
+  countGenres,
   favouriteKey,
   type Filters,
-  genresOf,
   isFiltered,
   NO_FILTERS,
 } from "@/lib/library/browse";
@@ -296,7 +297,7 @@ describe("filters", () => {
 
   it("offers only genres with enough pieces", () => {
     const many = Array.from({ length: 12 }, (_, i) => piece(`${i}`, { genres: ["jazz"] }));
-    expect(genresOf([...many, ...CATALOGUE])).toEqual(["jazz"]);
+    expect(commonGenres(countGenres([...many, ...CATALOGUE]))).toEqual(["jazz"]);
   });
 });
 

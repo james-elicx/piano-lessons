@@ -23,16 +23,17 @@ const sourceOf = (id: string): StoredPiece["source"] => {
     : { kind: "score", fileName: scoreFile(id) };
 };
 
-export async function listPieces(): Promise<LibraryEntry[]> {
-  const rows = await get<PieceRow[]>("/api/library");
-  return rows
+export const listPieces = async () => entriesOf(await get<PieceRow[]>("/api/library"));
+
+/** The latest first. */
+export const entriesOf = (rows: readonly PieceRow[]): LibraryEntry[] =>
+  rows
     .flatMap((row): LibraryEntry[] => {
       const { title, composer, level } = starterOf(row.id) ?? row;
       // A starter that no longer comes with the app has no title.
       return title ? [{ ...row, title, composer, level, source: sourceOf(row.id) }] : [];
     })
     .sort(byRecent);
-}
 
 export const hasScore = (id: string) =>
   api(`/api/scores/${id}`)

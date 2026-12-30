@@ -3,13 +3,14 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vite-plus/test";
 import { importMusicXml } from "@/lib/import/musicxml";
 import { STARTERS } from "@/lib/library/starters";
+import { TempoMap } from "@/lib/score/time";
 import { PIECES } from "@/scripts/starters/pieces";
 import { engrave } from "@/scripts/starters/shorthand";
 import { inspect } from "./midi-file-tools";
 
 const fileOf = (path: string) => readFileSync(`public${path}`, "utf8");
 
-describe.each(STARTERS)("$title", ({ id, file, title, composer }) => {
+describe.each(STARTERS)("$title", ({ id, file, title, composer, seconds }) => {
   test("is written correctly, bar by bar and voice by voice", () => {
     const { problems, notes } = inspect(fileOf(file));
     expect(problems).toEqual([]);
@@ -23,6 +24,7 @@ describe.each(STARTERS)("$title", ({ id, file, title, composer }) => {
     expect(score.warnings).toEqual([]);
     expect(score.title).toBe(title);
     expect(score.composer).toBe(composer);
+    expect(Math.round(new TempoMap(score.tempos).toSeconds(score.length))).toBe(seconds);
     for (const hand of ["left", "right"]) {
       const notes = score.notes.filter((note) => note.hand === hand);
       expect(notes.filter((note) => note.finger).length).toBeGreaterThan(5);

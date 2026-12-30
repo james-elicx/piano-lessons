@@ -1,10 +1,10 @@
-import { addMusic, expect, melody, openStarter, perform, signIn, test } from "./piano";
+import { addMusic, expect, melody, openHome, openStarter, perform, signIn, test } from "./piano";
 
 const KEYS = [64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62];
 const BEATS = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, 0.5, 2];
 
 test("a practised piece moves from the shelf to the pieces in progress", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   const shelf = page.getByRole("region", { name: "Choose a piece" });
   const inProgress = page.getByRole("region", { name: "In progress" });
   await expect(shelf.getByRole("button", { name: "Ode to Joy", exact: true })).toBeVisible();
@@ -33,7 +33,7 @@ test("a practised piece moves from the shelf to the pieces in progress", async (
 test("imported music gets a cover of its own and fits a phone", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  await page.goto("/");
+  await openHome(page);
   await page.waitForLoadState("networkidle");
   const notes = ["C", "D", "E", "F"].map(
     (step) =>

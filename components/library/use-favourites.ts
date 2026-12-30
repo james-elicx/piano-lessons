@@ -6,10 +6,11 @@ import { getFavourites, onLibraryChange, saveFavourite } from "@/lib/library/sto
 
 const NONE: ReadonlySet<string> = new Set();
 
-/** Pieces the learner marked, by `favouriteKey`. */
-export function useFavourites() {
+/** Pieces the learner marked, by `favouriteKey`. `given` is from the server. */
+export function useFavourites(given: string[] | null) {
   const toast = useToast();
-  const [favourites, setFavourites] = useState(NONE);
+  const [favourites, setFavourites] = useState(() => (given ? new Set(given) : NONE));
+  const [known] = useState(given !== null);
 
   useEffect(() => {
     const read = () =>
@@ -18,9 +19,9 @@ export function useFavourites() {
         // The library itself says when storage does not work.
         () => {},
       );
-    read();
+    if (!known) read();
     return onLibraryChange(read);
-  }, []);
+  }, [known]);
 
   const setFavourite = useCallback(
     (key: string, on: boolean) => {

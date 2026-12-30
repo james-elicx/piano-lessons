@@ -61,6 +61,15 @@ account: their pieces and progress stay in IndexedDB, and they can open every pu
     of the one is left in the other. `move.ts` takes a guest's pieces into the account when they ask.
     Progress is merged step by step in SQL, so two devices do not undo each other.
 
+13. **The home page arrives finished.** The server puts the beginning of the list into the page, with
+    the count and genres of all of it, and for someone signed in also their pieces, favourites and
+    notes (`lib/server/home.ts`). It takes the same order from `browse.ts` as the browser, so nothing
+    moves when the whole list arrives a moment later. The beginning is kept in the data centre's
+    cache per version of a list, because finding it means reading all of it. What the server cannot
+    know is what a guest did here and a search from before a reload. Whoever has either sees the
+    list once it is right: `HOLD` in `lib/library/first-view.ts` hides it before the first paint, and
+    `useShowWhen` shows it again. Coming back from a lesson, a learner's own pieces are read again.
+
 ## Modules and their public API
 
 | Area            | Path                                                                | API                                                                                                                                                                                                                                                                                                                                |
@@ -74,6 +83,7 @@ account: their pieces and progress stay in IndexedDB, and they can open every pu
 | Account         | `lib/account/`, `components/account/`                               | `currentAccount()` for code outside React, from `<html data-account>`; `pageAccount()` on the server                                                                                                                                                                                                                               |
 | Upload          | `lib/library/upload.ts`                                             | `uploadFiles(files, { audience, draw, signal, onOutcome })`: one file or thousands, skips what is there already                                                                                                                                                                                                                    |
 | Browsing        | `lib/library/browse.ts`                                             | `browseItems(entries, starters, catalogue, favourites)`, `browse(items, filters)`: search, filters and order. `favouriteKey(item)` is what a favourite is stored under: the address of the file for starters and catalogue pieces, so opening one keeps it                                                                         |
+| First view      | `lib/library/first-view.ts`                                         | `startOf(catalogue): ListStart`, `joinStarts(starts, opened)`, `HOLD`, `rememberGuest(here)`                                                                                                                                                                                                                                       |
 | Preview         | `components/library/preview-dialog.tsx`, `lib/library/read-item.ts` | `readItem(item)` gives the music without adding it to the library; the player is a `PracticeSession` in `listen` mode                                                                                                                                                                                                              |
 | Fingering       | `lib/fingering/index.ts`                                            | `assignFingering(score: Score): Score`, `handPositions(score: Score): HandPosition[]`, `positionAt(...)`                                                                                                                                                                                                                           |
 | Practice        | `lib/practice/engine.ts`                                            | `class PracticeEngine`                                                                                                                                                                                                                                                                                                             |

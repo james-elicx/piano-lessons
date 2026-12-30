@@ -8,9 +8,17 @@ export type LibraryState =
   | { status: "ready"; pieces: LibraryEntry[] }
   | { status: "failed"; message: string };
 
-/** The list of pieces, kept up to date with changes made here and in other tabs. */
-export function useLibrary(): { library: LibraryState; reload: () => void } {
-  const [library, setLibrary] = useState<LibraryState>({ status: "loading" });
+/**
+ * The list of pieces, kept up to date with changes made here and in other tabs. `given` is from the server.
+ */
+export function useLibrary(given: LibraryEntry[] | null): {
+  library: LibraryState;
+  reload: () => void;
+} {
+  const [library, setLibrary] = useState<LibraryState>(
+    given ? { status: "ready", pieces: given } : { status: "loading" },
+  );
+  const [known] = useState(given !== null);
 
   const reload = useCallback(() => {
     listPieces().then(
@@ -20,7 +28,7 @@ export function useLibrary(): { library: LibraryState; reload: () => void } {
   }, []);
 
   useEffect(() => {
-    reload();
+    if (!known) reload();
     // Coming back from practice with the browser's Back button can restore an old page as it was.
     const onShow = (event: PageTransitionEvent) => event.persisted && reload();
     window.addEventListener("pageshow", onShow);
@@ -29,7 +37,7 @@ export function useLibrary(): { library: LibraryState; reload: () => void } {
       window.removeEventListener("pageshow", onShow);
       stop();
     };
-  }, [reload]);
+  }, [reload, known]);
 
   return { library, reload };
 }
