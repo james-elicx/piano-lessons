@@ -70,7 +70,7 @@ describe("uploading", () => {
   const doubtful = file("doubtful.mxl", packed({ conflict: true } as Partial<ScoreInfo>));
 
   /** A server that knows some files, and what it was asked. */
-  function server({ known = false, answers = [] as number[] } = {}) {
+  function server({ known = false, updated = false, answers = [] as number[] } = {}) {
     const calls: string[] = [];
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
       if (url === "/api/scores/known") {
@@ -90,8 +90,10 @@ describe("uploading", () => {
       if (status !== 201) return Response.json({ error: "No room" }, { status });
       const { title } = JSON.parse(form.get("details") as string) as { title: string };
       return Response.json({
-        piece: { id: "new", title, ...(isPublic && { public: true }) },
+        // A newer version is as visible as the older one was: here, only to its owner.
+        piece: { id: "new", title, ...(isPublic && !updated && { public: true }) },
         existing: false,
+        updated,
       });
     });
     return calls;
@@ -132,6 +134,19 @@ describe("uploading", () => {
     expect(calls).toEqual([]);
     await run([open], "everyone");
     expect(calls).toEqual(['/api/scores/old {"public":true}']);
+  });
+
+  it("says when a newer version took an older one's place, and publishes it only when told", async () => {
+    const calls = server({ updated: true });
+    expect((await run([open], "open")).get("open.mxl")).toMatchObject({
+      ok: true,
+      existing: false,
+      updated: true,
+      public: false,
+    });
+    expect(calls).toEqual(["public"]);
+    expect((await run([open], "everyone")).get("open.mxl")).toMatchObject({ public: true });
+    expect(calls.slice(1)).toEqual(["public", '/api/scores/new {"public":true}']);
   });
 
   it("says what is wrong with one file and carries on with the others", async () => {

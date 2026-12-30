@@ -49,8 +49,9 @@ index and everything about a user, R2 has the score files. A guest needs no acco
     public. A score somebody may not see answers exactly like one that does not exist. The admin is
     the account with the address in the secret `ADMIN_EMAIL`. In `vp dev` that is `admin@example.test`.
 
-11. **R2 is read once, D1 a little.** A score never changes, so its file goes into the data centre's
-    cache and the browser's, but only after the check of who is asking. The lists carry the version
+11. **R2 is read once, D1 a little.** What is in R2 under a name never changes, so it goes into the
+    data centre's cache, but only after the check of who is asking. A browser keeps the file too, and
+    asks each time whether it is still the latest (decision 16). The lists carry the version
     in `listVersion` as their ETag: an unchanged list costs one row, and the public one is also in
     the data centre's cache. Every change to a score has to raise the version of the lists it is in.
     Never let a shared cache answer in front of the Worker: it does not know who is asking.
@@ -85,6 +86,14 @@ index and everything about a user, R2 has the score files. A guest needs no acco
     A filter only offers what finds something next to the other choices, with how many
     (`lib/library/choices.ts`).
 
+16. **A newer version takes the older one's place.** An upload with the same `source` and `origin` as
+    a score of the same owner replaces its file and `info` (`addScore` in `lib/server/scores.ts`). The
+    score keeps its id, and so everybody's progress and favourites, and also its names and who can see
+    it, as those may have been changed by hand. The new file gets a name of its own in R2, with the
+    `revision`, which is also in the address of the cover. Steps of a lesson are named after their
+    bars, so those that are cut differently in the new version start over. Which of two files is newer
+    nobody can tell: the one uploaded last counts. Other files have no `origin` and are never replaced.
+
 ## Modules and their public API
 
 | Area            | Path                                                                | API                                                                                                                                                                                                                                                                                                                                |
@@ -96,7 +105,7 @@ index and everything about a user, R2 has the score files. A guest needs no acco
 | Catalogue       | `lib/library/catalogue.ts`                                          | `loadCatalogue(signedIn): Promise<CataloguePiece[]>`: public scores, and the user's own                                                                                                                                                                                                                                            |
 | Server          | `lib/server/`, `app/api/`                                           | `route` and `signedIn` wrap every handler. `scores.ts`: files, lists, rights. `library.ts`: progress, favourites, preferences. `auth.ts`: better-auth                                                                                                                                                                              |
 | Account         | `lib/account/`, `components/account/`                               | `currentAccount()` for code outside React, from `<html data-account>`; `pageAccount()` on the server                                                                                                                                                                                                                               |
-| Upload          | `lib/library/upload.ts`                                             | `uploadFiles(files, { audience, signal, onOutcome })`: one file or thousands, skips what is there already                                                                                                                                                                                                                          |
+| Upload          | `lib/library/upload.ts`                                             | `uploadFiles(files, { audience, signal, onOutcome })`: one file or thousands, skips what is there already, replaces older versions                                                                                                                                                                                                 |
 | Browsing        | `lib/library/browse.ts`                                             | `browseItems(entries, starters, catalogue, favourites)`, `browse(items, filters)`: search, filters and order. `favouriteKey(item)` is what a favourite is stored under: the address of the file for starters and catalogue pieces, so opening one keeps it                                                                         |
 | First view      | `lib/library/first-view.ts`                                         | `startOf(catalogue): ListStart`, `joinStarts(starts, opened)`, `HOLD`, `rememberGuest(here)`                                                                                                                                                                                                                                       |
 | Rows            | `lib/library/rows.ts`, `row-tests.ts`, `kinds.ts`, `tunes.ts`       | `ownRows(items, favourites)`, `themeRows(items, counts)`, `countItems(items)`, `addCounts(counts)`. `ROW_TESTS` says what belongs in a row, `kindsOf(title)` what kind of music it is, `tuneOf(title)` which well-known tune                                                                                                       |

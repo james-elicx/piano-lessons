@@ -63,7 +63,8 @@ Then `node scripts/catalogue/build.ts <folder> <sites>` writes `catalogue/built/
 
 `node scripts/catalogue/pack.ts` writes `catalogue/upload/`, one file per piece with its title,
 difficulty, source and licence inside. Sign in as the admin, drop a folder on the page, and choose
-who can see the scores. Uploading the same folder again only sends what is missing. With `vp dev` the
+who can see the scores. Uploading the same folder again only sends what is missing or
+has changed, and a changed piece takes the place of its older version, with its progress and favourites. With `vp dev` the
 admin is whoever makes the account `admin@example.test`.
 
 | Folder                   | Files | What it is                                                         |

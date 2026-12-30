@@ -44,7 +44,8 @@ test("public pieces are in the page itself, for guests and for people signed in"
       composer: "Ann",
       info: {
         source: "pdmx",
-        origin: "1",
+        // A piece of its own, not a newer version of the one from the last run.
+        origin: title,
         arranger: "Ann",
         user: 7,
         level: 1,

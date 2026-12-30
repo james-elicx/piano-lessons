@@ -20,8 +20,10 @@ export interface Uploads {
   total: number;
   done: number;
   added: number;
+  /** These took the place of an older version. */
+  updated: number;
   existing: number;
-  /** Of the added ones and those that were there already. */
+  /** Of all that did not fail. */
   public: number;
 }
 
@@ -31,6 +33,7 @@ const NONE: Uploads = {
   total: 0,
   done: 0,
   added: 0,
+  updated: 0,
   existing: 0,
   public: 0,
 };
@@ -67,7 +70,8 @@ export function useUploads() {
         return {
           ...now,
           done: now.done + 1,
-          added: now.added + Number(outcome.ok && !outcome.existing),
+          added: now.added + Number(outcome.ok && !outcome.existing && !outcome.updated),
+          updated: now.updated + Number(outcome.ok && outcome.updated),
           existing: now.existing + Number(outcome.ok && outcome.existing),
           public: now.public + Number(outcome.ok && outcome.public),
           items: listed

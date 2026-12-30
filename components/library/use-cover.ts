@@ -16,7 +16,7 @@ export function useCover({ entry, starter, catalogue, composer }: BrowseItem): s
   const made = starter
     ? `/starters/covers/${starter.id}.svg`
     : score
-      ? scoreCover(score, catalogue?.composer ?? composer)
+      ? scoreCover(score, catalogue?.composer ?? composer, catalogue?.revision)
       : null;
   const id = entry?.id;
   const key = `${id} ${composer}`;

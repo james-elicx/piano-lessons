@@ -29,7 +29,10 @@ const plain = (title: string) => ({
   buffer: Buffer.from(music(title)),
 });
 
-const packed = (title: string, change: { conflict?: true } = {}) => ({
+const packed = (
+  title: string,
+  { notes = title, ...change }: { conflict?: true; origin?: string; notes?: string } = {},
+) => ({
   name: `${title}.mxl`,
   mimeType: "application/octet-stream",
   buffer: Buffer.from(
@@ -38,14 +41,15 @@ const packed = (title: string, change: { conflict?: true } = {}) => ({
         "META-INF/container.xml": strToU8(
           '<container><rootfiles><rootfile full-path="score.xml"/></rootfiles></container>',
         ),
-        "score.xml": strToU8(music(title)),
+        "score.xml": strToU8(music(notes)),
       }),
       {
         title,
         composer: "Ludwig van Beethoven",
         info: {
           source: "pdmx",
-          origin: "1",
+          // Each is a piece of its own, not a newer version of the one before.
+          origin: title,
           arranger: "Ann",
           user: 7,
           level: 1,
@@ -223,6 +227,87 @@ test("an admin decides what everyone can see", async ({ page, browser }) => {
     await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
     await finds(page, title, 0);
   }
+});
+
+test("a newer version takes the older one's place, with its progress and favourite", async ({
+  page,
+  browser,
+}) => {
+  await page.unroute(PUBLIC_SCORES);
+  await signIn(page, ADMIN);
+  await openHome(page);
+  const title = unique("Version");
+  const dialog = page.getByRole("dialog");
+  const upload = async (file: ReturnType<typeof packed>, audience: string) => {
+    await page.getByRole("button", { name: "Add sheet music" }).click();
+    await dialog.locator("input[type=file]").setInputFiles(file);
+    await dialog.getByRole("combobox").selectOption(audience);
+    await dialog.getByRole("button", { name: "Upload" }).click();
+  };
+  const contents = (of: Page, id: string) =>
+    of.evaluate(async (url) => {
+      const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+      return Array.from(bytes).join();
+    }, `/api/scores/${id}/file`);
+
+  const first = packed(title);
+  await upload(first, "everyone");
+  const opening = dialog.getByRole("link", { name: "Start learning" });
+  const id = (await opening.getAttribute("href"))!.replace("/practice/", "");
+  await opening.click();
+  await expect(page.locator("svg g.note").first()).toBeVisible();
+  // A step that was passed, and the piece as a favourite.
+  const step = { passes: 1, passed: true, bestAccuracy: 1, bestTiming: 1, lastPlayedAt: 5 };
+  const headers = { origin: "http://localhost:5274" };
+  const put = (url: string, data: object) => page.request.put(url, { data, headers });
+  expect((await put(`/api/library/${id}`, { share: 0.5, steps: { "bars-0-3": step } })).ok()).toBe(
+    true,
+  );
+  const key = `/api/scores/${id}/file`;
+  expect((await put("/api/favourites", { key, on: true })).ok()).toBe(true);
+  // The names were changed by hand, and stay.
+  const named = `${title} by hand`;
+  const patched = await page.request.patch(`/api/scores/${id}`, {
+    data: { title: named },
+    headers,
+  });
+  expect(patched.ok()).toBe(true);
+  // Somebody else has the old one in their browser's cache.
+  const guest = await visitor(browser);
+  expect(await contents(guest, id)).toBe(Array.from(first.buffer).join());
+
+  await openHome(page);
+  const second = packed(title, { notes: `${title} again` });
+  // Only asking for everyone changes who can see it, and it already was public.
+  await upload(second, "me");
+  await expect(dialog).toContainText("Updated to this version, everyone can see it");
+  await page.screenshot({ path: "test-results/updated.png" });
+  await expect(dialog.getByRole("link", { name: "Open" })).toHaveAttribute(
+    "href",
+    `/practice/${id}`,
+  );
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  await finds(page, title, 1);
+  await expect(listOf(page).getByRole("listitem")).toContainText(named);
+  const progress = await (await page.request.get(`/api/library/${id}`)).json();
+  expect(progress).toMatchObject({ steps: { "bars-0-3": { passed: true } } });
+  expect(await (await page.request.get("/api/favourites")).json()).toContain(key);
+  for (const who of [page, guest])
+    expect(await contents(who, id)).toBe(Array.from(second.buffer).join());
+  const cover = await listOf(page).getByRole("listitem").locator("img").getAttribute("src");
+  expect((await page.request.get(cover!)).ok()).toBe(true);
+  expect(cover).toMatch(/v=.*-[0-9a-f]{10}$/);
+
+  // The same file again changes nothing, and somebody else's version is their own.
+  await search(page).fill("");
+  await upload(second, "me");
+  await expect(dialog).toContainText("Already in your pieces");
+  const other = await visitor(browser, `${randomUUID()}@example.test`);
+  await addMusic(other, packed(title, { notes: `${title} of another` }));
+  await expect(other.getByRole("dialog")).toContainText("Added");
+  expect(await contents(guest, id)).toBe(Array.from(second.buffer).join());
+  await page.request.delete(`/api/scores/${id}`, { headers });
 });
 
 test("many files are counted, and not sent twice", async ({ page }) => {

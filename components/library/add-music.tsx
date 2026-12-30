@@ -145,10 +145,11 @@ function ChooseAudience({
 
 /** For more files than anyone wants to read about one by one. */
 function Tally({ uploads }: { uploads: Uploads }) {
-  const { total, done, added, existing, running, items } = uploads;
+  const { total, done, added, updated, existing, running, items } = uploads;
   const failed = items.filter((item) => item.outcome?.ok === false).length;
   const facts = [
     `${added.toLocaleString("en")} added`,
+    updated && `${updated.toLocaleString("en")} updated`,
     existing && `${existing.toLocaleString("en")} already there`,
     uploads.public && `${uploads.public.toLocaleString("en")} public`,
     failed && `${failed.toLocaleString("en")} failed`,
@@ -201,7 +202,7 @@ function UploadResult({ item, main }: { item: UploadItem; main: boolean }) {
       </li>
     );
   }
-  const { id, title, existing, warnings } = outcome;
+  const { id, title, existing, updated, warnings } = outcome;
   return (
     <li className="rounded-control bg-raised p-3">
       <div className="flex items-center gap-3">
@@ -209,12 +210,12 @@ function UploadResult({ item, main }: { item: UploadItem; main: boolean }) {
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{title}</p>
           <p className="text-[13px] text-soft">
-            {existing ? "Already in your pieces" : "Added"}
+            {existing ? "Already in your pieces" : updated ? "Updated to this version" : "Added"}
             {outcome.public ? ", everyone can see it" : ""}
           </p>
         </div>
         <ButtonLink href={`/practice/${id}`} variant={main ? "primary" : "secondary"}>
-          {existing ? "Open" : "Start learning"}
+          {existing || updated ? "Open" : "Start learning"}
         </ButtonLink>
       </div>
       {!existing && warnings.length > 0 && (

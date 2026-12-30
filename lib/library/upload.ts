@@ -17,6 +17,8 @@ export type UploadOutcome =
       public: boolean;
       /** It was there already, from an earlier upload. */
       existing: boolean;
+      /** It took the place of an older version, which keeps its progress and favourites. */
+      updated: boolean;
       warnings: ImportWarning[];
     }
   | Failure;
@@ -83,6 +85,7 @@ async function again(score: Known, audience: Audience): Promise<UploadOutcome> {
     title: score.title,
     public: score.public || publish,
     existing: true,
+    updated: false,
     warnings: [],
   };
 }
@@ -98,16 +101,26 @@ async function upload(
   form.set("details", JSON.stringify(details));
   const isPublic = audience === "everyone" || (audience === "open" && isOpenLicence(details.info));
   form.set("public", String(isPublic));
-  const { piece, existing } = await patiently(async () => {
+  const { piece, existing, updated } = await patiently(async () => {
     const response = await api("/api/scores", { method: "POST", body: form });
-    return (await response.json()) as { piece: CataloguePiece; existing: boolean };
+    return (await response.json()) as {
+      piece: CataloguePiece;
+      existing: boolean;
+      updated: boolean;
+    };
   });
+  // It stays as visible as the older version was, so asking for everyone is a change of its own.
+  if (updated && audience === "everyone" && !piece.public) {
+    await send("PATCH", `/api/scores/${piece.id}`, { public: true });
+    piece.public = true;
+  }
   return {
     ok: true,
     id: piece.id,
     title: piece.title,
     public: Boolean(piece.public),
     existing,
+    updated,
     warnings,
   };
 }

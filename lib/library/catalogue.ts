@@ -16,6 +16,8 @@ interface Piece {
   origin?: string;
   /** Everyone can see it. Without this it is one of the learner's own uploads. */
   public?: true;
+  /** Another one for every newer version that took this piece's place. */
+  revision?: string;
   title: string;
   /** "" when nobody is named. */
   composer: string;
@@ -76,8 +78,8 @@ export type CataloguePiece = MuseScorePiece | WebPiece | UploadedPiece;
 
 export const scoreFile = (id: string) => `/api/scores/${id}/file`;
 /** Has everything in it that decides how the picture looks, so it can be kept for good. */
-export const scoreCover = (id: string, composer: string) =>
-  `/api/scores/${id}/cover?v=${COVER_ART}-${coloursOf(composer)}`;
+export const scoreCover = (id: string, composer: string, revision?: string) =>
+  `/api/scores/${id}/cover?v=${COVER_ART}-${coloursOf(composer)}${revision ? `-${revision}` : ""}`;
 /** The other way round. */
 export const scoreIdOf = (file: string) =>
   /^\/api\/scores\/([\w-]+)\/file$/.exec(file)?.[1] ?? null;

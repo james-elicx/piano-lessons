@@ -10,7 +10,8 @@ export const publicFileOf = ({ starter, catalogue }: BrowseItem): string | undef
   starter?.file ?? (catalogue && scoreFile(catalogue.id));
 
 export async function fetchFile(url: string): Promise<ArrayBuffer> {
-  const response = await fetch(url);
+  // The same address can have a newer version now, whatever the browser was told before.
+  const response = await fetch(url, { cache: "no-cache" });
   if (!response.ok) throw new Error(`${response.status} for ${url}`);
   return response.arrayBuffer();
 }

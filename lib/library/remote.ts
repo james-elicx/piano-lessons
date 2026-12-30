@@ -42,14 +42,19 @@ export const hasScore = (id: string) =>
 
 /** Kept from the preview or the shelf to the lesson, because reading a score takes a moment. */
 let latest: StoredPiece | null = null;
+/** An upload can put a newer version in its place. */
+let listening = false;
 
 export async function getPiece(id: string): Promise<StoredPiece | null> {
   if (latest?.id === id) return latest;
+  if (!listening) scoreChanges.listen(() => (latest = null));
+  listening = true;
   const names = starterOf(id) ?? (await get<CataloguePiece>(`/api/scores/${id}`).catch(orNull));
   if (!names) return null;
   const source = sourceOf(id);
   const [bytes, { importFile }, { assignFingering }] = await Promise.all([
-    api(source.fileName).then((response) => response.arrayBuffer()),
+    // The same address can have a newer version now, whatever the browser was told before.
+    api(source.fileName, { cache: "no-cache" }).then((response) => response.arrayBuffer()),
     import("@/lib/import"),
     import("@/lib/fingering"),
   ]);
