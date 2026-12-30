@@ -2,7 +2,7 @@ import { bindings, defineConfig, defineWorker } from "cf/config";
 
 export default defineConfig({
   worker: defineWorker({
-    name: "piano-lessons",
+    name: "piano",
     entrypoint: "vinext/server/fetch-handler",
     compatibilityDate: "2026-12-27",
     assets: {
